@@ -2,7 +2,7 @@
 title: "Markdown_Test_for_GitHub"
 author: "Keven Griffen"
 date: "`r Sys.Date()`"
-output: html_document
+output: github_document
 ---
 
 ```{r setup, include=FALSE}

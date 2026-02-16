@@ -1,0 +1,1316 @@
+---
+title: "Sod_Biocrust_Cover_Processing"
+author: "Keven Griffen"
+date: "`r Sys.Date()`"
+output: github_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## 00.a Data Uploads
+
+```{r, echo=FALSE}
+
+## Raw data file (just frame data, need to recalculate metrics)
+sod_data <- read.csv("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/SRP_Erosion_Ctrl/01_CLEANED_DATA/Sod_Data_Raw.csv")
+```
+    
+## 00.b Load Packages
+
+```{r, include=FALSE}
+
+library(tidyverse)
+library(lme4)
+library(lmerTest)
+library(glmmTMB)
+library(emmeans)
+library(DHARMa)
+library(multcomp)
+library(cowplot)
+
+```
+
+# 01. Analysis Approach 
+
+1. Prep and clean data. Compile scripts into one document; make summarizations and compilation steps clean and replicable. 
+2. Data exploration following Zuur et al. (2008) to assess appropriateness of statistical approach.
+3. Data transformations as necessary
+4. **Analysis**:
+    4a. Mixed models for % Total Biocrust and % LSBC 
+        1. Start with linear, gaussian models, increase complexity if needed 
+
+There is some data prep required to make sure we're all using the same terminology and analyzing the same things. Prep and cleaning here:
+
+# 02. Data Prep and Cleaning 
+
+For my naming convention, the four treatments will be: 
+
+1. Sod (formerly SodSod)
+2. Between_Sod (formerly SodNoSod)
+3. Control (formerly noSodSod)
+4. Between_Control (formerly noSodnoSod)
+
+```{r Data Cleaning & Prep}
+
+#### Assign New Treatment Names ####
+
+## vector of "treated" subplots (either On Sod on On Control)
+
+subplots_between <- c(2,4,6)
+subplot_on <- c(1,3,5,7)
+
+sod_data <- sod_data %>%
+  mutate(Plot_treatment = case_when(Plot_treatment == "sod" ~ "Sod",
+                                    TRUE ~ "Control"))
+
+sod_data <- sod_data %>%
+  mutate(Subplot_Treatment = case_when(Plot_treatment == "Sod" & Subplot_ %in% subplot_on ~ "Sod",
+                                       Plot_treatment == "Sod" & Subplot_ %in% subplots_between ~ "Between_Sod",
+                                       Plot_treatment == "Control" & Subplot_ %in% subplot_on ~ "Control",
+                                       Plot_treatment == "Control" & Subplot_ %in% subplots_between ~ "Between_Control"))
+
+#### Assign Factors ####
+
+str(sod_data)
+
+sod_data <- sod_data %>%
+  mutate(Plot_treatment = factor(Plot_treatment)) %>%
+  mutate(Subplot_Treatment = factor(Subplot_Treatment)) %>%
+  mutate(Plot = factor(Plot)) %>%
+  mutate(plot_subplot = factor(plot_subplot)) %>%
+  mutate(Block = factor(Block))
+
+sod_data$Season <- factor(sod_data$Season)
+levels(sod_data$Season)
+
+sod_data <- sod_data %>%
+  mutate(
+    Season = str_trim(Season),
+    Season = fct_relevel(
+      Season,
+      "December_2023",
+      "March_2024",
+      "October_2024",
+      "March_2025"
+    )
+  )
+
+levels(sod_data$Season)
+```
+
+We also need to calculate values for total habitat (excluding rocks), and therefore obtain a % cover value for both Total BSC (inclusive of light cyanobacteria) and late-successional biocrust cover, LSBC (exclusive of light cyano; includes Dark Cyano, Lichen, and Moss). 
+
+```{r Calculate Percent Cover}
+
+LSBC <- c("Lichen", "moss", "cyano__dark")
+
+allBSC <- c("cyano__light", "Lichen", "moss", "cyano__dark")
+
+not_hab <- c("jute", "gravel", "SS", "MS", "LS")
+
+#### Total Counts (inclusive of 0.5 values) ####
+
+## Total BSC
+sod_data <- sod_data %>%
+  mutate(Total_BSC = rowSums(
+      across(c(cyano__light, cyano__dark, moss, Lichen))
+    )
+  )
+
+## LSBC
+
+sod_data <- sod_data %>%
+  mutate(Total_LSBC = rowSums(
+      across(c(cyano__dark, moss, Lichen))
+    )
+  )
+
+#### Calculate Percent Biocrust Cover in Biocrust Habitat ####
+
+## NOT habitat
+sod_data <- sod_data %>%
+  mutate(not_hab = rowSums(
+      across(all_of(not_hab))
+    )
+  )
+
+## Total Habitat
+sod_data <- sod_data %>%
+  mutate(hab = total___points - not_hab)
+
+## Total BSC Cover IN habitat
+
+sod_data <- sod_data %>%
+  mutate(total_BSC_cover = (Total_BSC/hab)*100)
+
+## Total LSBC IN habitat
+
+sod_data <- sod_data %>%
+  mutate(LSBC_cover = (Total_LSBC/hab)*100)
+
+```
+
+Now we will start data exploration using the Zuur et al. (2008) data exploration checklist. This is designed to understand the structure of the data and any potential issues we'll run into in analysis. 
+
+# 03. Sod Data Exploration 
+
+```{r Zuur Checklist for Biocrust Data}
+
+#### 01. Outliers X & Y ####
+
+ggplot(sod_data, aes(y = LSBC_cover)) +
+  geom_boxplot() ## a few issues here
+
+ggplot(sod_data, aes(y = total_BSC_cover)) +
+  geom_boxplot() ## not so bad
+
+#### 02. Homogeneity of Variance ####
+
+## for late-successional 
+
+ggplot(sod_data, aes(x = Plot_treatment, y = LSBC_cover)) +
+  geom_boxplot() ## unequal variance at the plot level
+
+ggplot(sod_data, aes(x = Subplot_Treatment, y = LSBC_cover)) +
+  geom_boxplot() ## unequal variance here too
+
+## for total bsc
+
+ggplot(sod_data, aes(x = Plot_treatment, y = total_BSC_cover)) +
+  geom_boxplot() ## unequal variance at the plot level
+
+ggplot(sod_data, aes(x = Subplot_Treatment, y = total_BSC_cover)) +
+  geom_boxplot() ## slightly better but persists
+
+#### 03. Normality/Distribution ####
+
+## late-successional
+hist(sod_data$LSBC_cover) ## lots of zeros
+
+qqnorm(sod_data$LSBC_cover)
+qqline(sod_data$LSBC_cover, col = "hotpink", lwd = 2) ## not great, but the model residuals are more important
+
+## total BSc=C
+
+hist(sod_data$total_BSC_cover) ## high on zeroes and on 100s, weirdly
+
+qqnorm(sod_data$total_BSC_cover)
+qqline(sod_data$total_BSC_cover, col = "hotpink", lwd = 2) ## still squirrely at the tails
+
+#### 04. Zero Trouble ####
+
+## LS
+
+hist(sod_data$LSBC_cover, breaks = 100) ## <-- LOTS of zeros
+
+## Total
+
+hist(sod_data$total_BSC_cover, breaks = 100) ## more 100s than 0's, but could be dealt with using a zero-inflated poisson? Maybe? 
+
+#### 0.5 Colinearity of Predictors ####
+
+## not really applicable since the "predictors" are essentially just the categorical treatments
+## we do want to include random effects for each Plot or subplot given the repeated measures
+    ## also likely need to include nested effect of subplot within Block 
+
+#### 0.6 Relationships X & Y ####
+
+## LS BSC cover over time and by treatment
+
+ggplot(sod_data, aes(x = Subplot_Treatment, y = LSBC_cover, fill = Subplot_Treatment)) +
+  geom_boxplot() +
+  facet_wrap(~Season, ncol = 4)
+
+# look at just on sod vs. on control for LSBC
+
+sod_data %>%
+  filter(Subplot_Treatment %in% c("Sod", "Control")) %>%
+  ggplot(aes(x = Subplot_Treatment, y = LSBC_cover, fill = Subplot_Treatment)) +
+  geom_boxplot()
+
+# look at just between-sod and between-control for LSBC
+
+sod_data %>%
+  filter(Subplot_Treatment %in% c("Between_Sod", "Between_Control")) %>%
+  ggplot(aes(x = Subplot_Treatment, y = LSBC_cover, fill = Subplot_Treatment)) +
+  geom_boxplot()
+
+## Total BSC cover over time and by treatment 
+
+ggplot(sod_data, aes(x = Subplot_Treatment, y = total_BSC_cover, fill = Subplot_Treatment)) +
+  geom_boxplot() +
+  facet_wrap(~Season, ncol = 4)
+
+# look at just on-sod vs on-control for total BSC
+
+sod_data %>%
+  filter(Subplot_Treatment %in% c("Sod", "Control")) %>%
+  ggplot(aes(x = Subplot_Treatment, y = total_BSC_cover, fill = Subplot_Treatment)) +
+  geom_boxplot()
+
+# look at just between-sod and between-control for total BSC
+
+sod_data %>%
+  filter(Subplot_Treatment %in% c("Between_Sod", "Between_Control")) %>%
+  ggplot(aes(x = Subplot_Treatment, y = total_BSC_cover, fill = Subplot_Treatment)) +
+  geom_boxplot()
+
+#### 0.7 Interactions ####
+
+## From examining boxplots it looks like there is an interaction with the sod treatment over time. Everything else is pretty static but it's a good argument for including Season as an interactive variable. 
+
+#### 0.8 Independence ####
+
+## Spatial and temporal dependence can be dealt with by adding random effects for Block/Plot. 
+
+```
+
+There are some issues with an abundance of zeros, but they're largely meaningful. Homogeneity of variance is likely to be an issue as well. Proceed with Darren's approach: we may want to test square-root or arcsine-square root transformations if needed.
+
+# 04. Linear Mixed Model for Total Biocrust On-Sod vs On-Control
+
+```{r Linear Mixed Model for OnSod or Control Data}
+
+#### Filter Subplots into On-Sod/Control vs. Between-Sod/Control
+
+OnSod_dat <- sod_data %>%
+  filter(Subplot_ %in% subplot_on)
+
+Between_dat <- sod_data %>%
+  filter(Subplot_ %in% subplots_between)
+
+#### Build LM for Total BSC ~ Plot_treatment*Season + (1|Block/Plot) ####
+
+mod1 <- lmer(total_BSC_cover ~ Plot_treatment*Season + (1|Block/Plot),
+             data = OnSod_dat)
+
+summary(mod1)
+AIC(mod1) ## 1370.71
+
+## post-hoc diagnostics 
+
+# look at residuals vs. fitted
+plot(mod1) ## funnel-shaped residuals 
+
+# assess residual normality
+qqnorm(resid(mod1))
+qqline(resid(mod1), col = "hotpink") ## poor fit at the tails 
+
+#### Try Transformations? ####
+
+hist(sqrt(OnSod_dat$total_BSC_cover)) ## addresses the excess zeros but not the ones
+
+OnSod_dat <- OnSod_dat %>%
+  mutate(total_BSC_prop = total_BSC_cover/100) %>%
+  mutate(total_BSC_asin = asin(sqrt(total_BSC_prop))) 
+
+hist(OnSod_dat$total_BSC_asin) ## maybe slightly tighter but still not amazing 
+
+#### Model the sqrt transformed total BSC data ####
+
+mod2 <- lmer(sqrt(total_BSC_cover) ~ Plot_treatment*Season + (1|Block/Plot),
+             data = OnSod_dat)
+
+summary(mod2)
+AIC(mod2) ## AIC = 627.4244 <-- not truly comparable to above? 
+
+## post-hoc diagnostics 
+
+# look at residuals vs. fitted
+plot(mod2) ## funnel-shaped residuals 
+
+# assess residual normality 
+qqnorm(resid(mod2))
+qqline(resid(mod2), col = "hotpink") ## issues at tails maybe worse?
+
+#### Try the arcsine transformed total BSC data ####
+
+mod3 <- lmer(total_BSC_asin ~ Plot_treatment*Season + (1|Block/Plot),
+             data = OnSod_dat)
+
+summary(mod3) 
+AIC(mod3) ## AIC = 86.09
+
+## post-hoc diagnostics
+
+# look at residuals vs. fitted
+plot(mod3) ## football/funnel-shape still present
+
+# assess normality of residuals 
+qqnorm(resid(mod3))
+qqline(resid(mod3), col = "hotpink") ## issues at tails not as bad
+
+```
+
+It seems like the strange residual shape is likely due to heterogeneity of variance; the fact that the residuals became more normal in the arcsine-square-root transformed state suggests that one culprit is the large number of both zeros and 100%s in the data. 
+
+Out of these, the arcsine square-root transformed model (mod3) seems to have the best fit? Using mod3, we get the following in terms of ANOVA and emmeans/tukey contrast results:
+
+```{r Post-Hoc Model Analyses for Total Biocrust OnSod or Control}
+
+anova(mod3)
+
+#### estimate marginal means for each Season ####
+
+emm_season <- emmeans(mod3, ~ Season)
+
+## Tukey-adjusted pairwise comparisons
+
+pairs(emm_season, adjust = "tukey")
+
+cld(emm_season, Letters = letters)
+
+#### estimate marginal means for treatment*season interaction ####
+
+emm_combo <- emmeans(mod3, ~ Plot_treatment * Season)
+
+## tukey-adjusted pairwise comparisons
+pairs(emm_combo, adjust = "tukey")
+
+## generate cld for figures
+mod3_cld <- cld(emm_combo, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+mod3_cld$.group <- trimws(mod3_cld$.group)
+```
+
+Last step is to plot the modeled means + SEs with the CLD letters. 
+
+```{r Plot estimated marginal means and statistical differences for total biocrust onSod or Control}
+
+mod3_ests <- as.data.frame(mod3_cld)
+
+## calculate positioning of error bars (mean +/- SE)
+mod3_ests$ymin <- mod3_ests$emmean - mod3_ests$SE
+mod3_ests$ymax <- mod3_ests$emmean + mod3_ests$SE
+
+#### Plot ####
+
+ggplot() +
+  geom_jitter(data = OnSod_dat, 
+             aes(x = Plot_treatment, y = total_BSC_asin, color = Plot_treatment),
+             width = 0.2,
+             alpha = 0.5) +
+  geom_point(data = mod3_ests, 
+             aes(x = Plot_treatment, y = emmean), 
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = mod3_ests,
+                aes(x = Plot_treatment, ymin = ymin, ymax = ymax),
+                width = 0.15,
+                linewidth = 0.6)  +
+  geom_text(data = mod3_ests,
+            aes(x = Plot_treatment, label = .group, y = ymax), 
+            vjust = -0.6, 
+            size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  ylab("Arcsine Square Root of Total Biocrust Cover") +
+  xlab(NULL) +
+  labs(
+    title = "Total Biocrust Cover On-Sod and On-Control",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12)
+  ) 
+
+```
+
+Difficulties with this: hard to interpret the transformed data. If we want to back-transform: 
+
+```{r Calculate back-transformed Emmeans and plot with original perc cover data}
+
+#### Create Color palette ####
+
+Total_onSod_colors <- c("#a6611a", "#018571")
+
+## create object describing what we did in the model 
+rg <- ref_grid(mod3, tran = "asin.sqrt")
+
+## calculate estimated marginal means and pairwise comparisons using the ref_grid above
+
+emm_bt <- emmeans(rg, ~ Plot_treatment*Season, type = "response")
+
+pairs(emm_bt, type = "tukey")
+
+## Get back-transformed estimates and cld
+
+cld_mod3_bt <- cld(emm_bt, Letters = letters)
+cld_mod3_bt$.group <- trimws(cld_mod3_bt$.group)
+
+plot_mod3_bt <- as.data.frame(cld_mod3_bt)
+
+#### Plot using 0-1 proportional raw cover data and back-transformed model estimates ####
+
+## calculate positioning of error bars (mean +/- SE)
+
+plot_mod3_bt$ymin <- plot_mod3_bt$response - plot_mod3_bt$SE
+plot_mod3_bt$ymax <- plot_mod3_bt$response + plot_mod3_bt$SE
+
+ggplot() +
+  ylim(-0.1, 1.05) +
+  geom_jitter(data = OnSod_dat, 
+             aes(x = Plot_treatment, y = total_BSC_prop, color = Plot_treatment),
+             width = 0.2,
+             alpha = 0.5) +
+  geom_point(data = plot_mod3_bt, 
+             aes(x = Plot_treatment, y = response), 
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = plot_mod3_bt,
+                aes(x = Plot_treatment, ymin = ymin, ymax = ymax),
+                width = 0.15,
+                linewidth = 0.6)  +
+  geom_text(data = plot_mod3_bt,
+            aes(x = Plot_treatment, label = .group, y = ymax), 
+            vjust = -0.6, 
+            size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = Total_onSod_colors) +
+  ylab("Total Biocrust Cover") +
+  xlab(NULL) +
+  labs(
+    title = "Total Biocrust Cover On-Sod and On-Control (Model estimated mean & SE; raw data points",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12)
+  ) 
+
+```
+
+Above graph is significantly more interpretable.
+
+If we just want raw data with means and SEs, but keeping the letters derived from the model, here's that: 
+
+```{r Plot raw data with Mean and SE of Raw Data}
+
+tot.BSC_onSOd_sum <- OnSod_dat %>%
+  group_by(Plot_treatment, Season) %>%
+  summarise(Mean = mean(total_BSC_cover), SD = sd(total_BSC_cover)) %>%
+  mutate(SE = SD/sqrt(20))
+
+tot.BSC_onSOd_sum <- tot.BSC_onSOd_sum %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+tot.BSC_onSOd_sum <- tot.BSC_onSOd_sum %>%
+  left_join(
+    plot_mod3_bt %>% 
+      dplyr::select(Plot_treatment, Season, .group),
+    by = c("Plot_treatment", "Season")
+  )
+
+str(tot.BSC_onSOd_sum$.group)
+  
+#### Plot of Raw Data with Means and SEs (Raw superimposed) ####
+
+total_on <- ggplot() +
+  ylim(-1, 105) +
+  geom_point(data = tot.BSC_onSOd_sum,
+           aes(x = Plot_treatment, y = Mean, color = Plot_treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = tot.BSC_onSOd_sum,
+                aes(x = Plot_treatment,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+  geom_jitter(data = OnSod_dat,
+              aes(x = Plot_treatment, y = total_BSC_cover, color = Plot_treatment),
+              width = 0.2,
+              alpha = 0.5) +
+ geom_text(data = tot.BSC_onSOd_sum,
+          inherit.aes = FALSE,
+          x = tot.BSC_onSOd_sum$Plot_treatment,
+          y = tot.BSC_onSOd_sum$ymax,
+          label = tot.BSC_onSOd_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = Total_onSod_colors) +
+  ylab("Total Biocrust Cover (%)") +
+  xlab(NULL) +
+  labs(
+    title = "Total Biocrust Cover in On-Sod and On-Control Subplots",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) 
+
+total_on
+```
+
+# 05. Linear Mixed Model for Late-Successional Biocrust OnSod/Control 
+
+```{r LMM for LSBC OnSod}
+
+#### Build LM for LSBC ~ Plot_treatment*Season + (1|Block/Plot) ####
+
+LS.mod1 <- lmer(LSBC_cover ~ Plot_treatment*Season + (1|Block/Plot),
+             data = OnSod_dat)
+
+summary(LS.mod1)
+AIC(LS.mod1) ## 1311.378
+
+## post-hoc diagnostics 
+
+# look at residuals vs. fitted
+plot(LS.mod1) ## football-shaped residuals 
+
+# assess residual normality
+qqnorm(resid(LS.mod1))
+qqline(resid(LS.mod1), col = "red") ## Issues at the tails 
+
+#### Square-Root Transformed Response ####
+
+OnSod_dat <- OnSod_dat %>%
+  mutate(sqrt_LSBC = sqrt(LSBC_cover))
+
+hist(OnSod_dat$sqrt_LSBC)
+
+LS.mod2 <- lmer(sqrt_LSBC ~ Plot_treatment*Season + (1|Block/Plot),
+             data = OnSod_dat)
+
+## throws a singularity error --> probably means we've lost any variance in one of the random effects 
+
+summary(LS.mod2)
+
+ranef(LS.mod2) ## <-- Some variance at the Plot level; variances at Block level are extremely tiny 
+
+## explore visually 
+
+ggplot(OnSod_dat, aes(x = Plot, y = sqrt_LSBC, fill = Plot_treatment)) +
+  geom_boxplot() +
+  facet_wrap(~Block, ncol = 5)
+
+## could try leaving out the Block effect per Barr (2013) and Pasch, Bolker, & Phelps (2013)
+
+#### Square-Root with Block Removed ####
+
+LS.mod3 <- lmer(sqrt_LSBC ~ Plot_treatment*Season + (1|Plot),
+             data = OnSod_dat)
+
+summary(LS.mod3)
+
+ranef(LS.mod3) ## looks better
+
+## post-hoc diagnostics 
+
+plot(LS.mod3) ## looks better -- less obvious structure to the residuals 
+
+qqnorm(resid(LS.mod3))
+qqline(resid(LS.mod3), col = "orange") ## still problematic at the tails 
+
+#### ArcSine Square-Root Transformed response ####
+
+OnSod_dat <- OnSod_dat %>%
+  mutate(LSBC_prop = LSBC_cover/100) %>%
+  mutate(asin_LSBC = asin(sqrt(LSBC_prop)))
+
+hist(OnSod_dat$asin_LSBC)
+
+LS.mod4 <- lmer(asin_LSBC ~ Plot_treatment*Season + (1|Block/Plot),
+             data = OnSod_dat)
+
+## got another singularity error 
+
+summary(LS.mod4)
+AIC(LS.mod4) ## 17.98
+ranef(LS.mod4) ## block estimated at exactly zero 
+
+## look at post-hocs anyway? 
+
+plot(LS.mod4) ## looks better -- less obvious structure to the residuals 
+
+qqnorm(resid(LS.mod4))
+qqline(resid(LS.mod4), col = "green") ## still some deviation at tails but its the best of the bunch 
+
+
+#### ArcSine with Block Removed ####
+
+LS.mod5 <- lmer(asin_LSBC ~ Plot_treatment*Season + (1|Plot),
+             data = OnSod_dat)
+
+summary(LS.mod5)
+AIC(LS.mod5) ## 15.98
+ranef(LS.mod5) ## non-zero effects
+
+## post-hocs
+
+plot(LS.mod5) ## looks better -- less obvious structure to the residuals 
+
+qqnorm(resid(LS.mod5))
+qqline(resid(LS.mod5), col = "blue") ## exactly the same as mod 4
+
+```
+
+Issues in the above: 
+
+1. ArcSine Sqrt performs the best of these models
+2. If we include Block, the model achieves a singlular fit --> still runs, but essentially we're estimating a random parameter with zero variance. Pasch, Bolker, & Phelps (2013) have successfully published studies where random effects were included because their variance was estimated at exactly zero (as above). Barr (2013) states that for nested models, random effects for the highest order factor of within-unit combinations, which I think in our case is Plot. We could also keep Block/Plot in --> doesn't effect estimates at all, as far as I can tell.  
+
+AIC is exactly two points lower with the Block effect removed. 
+
+```{r Post-Hoc Model Analyses for LSBC OnSod/Control}
+
+anova(LS.mod5)
+
+#### estimate marginal means for each Season ####
+
+emm_season <- emmeans(LS.mod5, ~ Season)
+
+## Tukey-adjusted pairwise comparisons
+
+pairs(emm_season, adjust = "tukey")
+
+cld(emm_season, Letters = letters)
+
+#### estimate marginal means for treatment*season interaction ####
+
+emm_combo <- emmeans(LS.mod5, ~ Plot_treatment * Season)
+
+## tukey-adjusted pairwise comparisons
+pairs(emm_combo, adjust = "tukey")
+
+## generate cld for figures
+LS.mod5_cld <- cld(emm_combo, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+LS.mod5_cld$.group <- trimws(LS.mod5_cld$.group)
+```
+
+We also want to back-transform these estimates so we can have them on the original scale. 
+
+```{r plot backtransformed LS on-sod data}
+
+## create object describing what we did in the model 
+LS.OS.rg <- ref_grid(LS.mod5, tran = "asin.sqrt")
+
+## calculate estimated marginal means and pairwise comparisons using the ref_grid above
+
+LS.mod5_emm_bt <- emmeans(LS.OS.rg, ~ Plot_treatment*Season, type = "response")
+
+pairs(LS.mod5_emm_bt, type = "tukey")
+
+## Get back-transformed estimates and cld
+
+LS.mod5_bt.cld <- cld(LS.mod5_emm_bt, Letters = letters)
+LS.mod5_bt.cld$.group <- trimws(LS.mod5_bt.cld$.group)
+
+LS.mod5_bt.cld <- as.data.frame(LS.mod5_bt.cld)
+
+#### Plot using 0-1 proportional raw cover data and back-transformed model estimates ####
+
+## calculate positioning of error bars (mean +/- SE)
+
+LS.mod5_bt.cld$ymin <- LS.mod5_bt.cld$response - LS.mod5_bt.cld$SE
+LS.mod5_bt.cld$ymax <- LS.mod5_bt.cld$response + LS.mod5_bt.cld$SE
+
+#### Develop Color Palette ####
+
+LSBC_OnSod_colors <- c("#d01c8b", "#4dac26")
+
+ggplot() +
+  ylim(-.01, 1.05) +
+  geom_jitter(data = OnSod_dat, 
+             aes(x = Plot_treatment, y = LSBC_prop, color = Plot_treatment),
+             width = 0.2,
+             alpha = 0.5) +
+  geom_point(data = LS.mod5_bt.cld, 
+             aes(x = Plot_treatment, y = response), 
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = LS.mod5_bt.cld,
+                aes(x = Plot_treatment, ymin = ymin, ymax = ymax),
+                width = 0.15,
+                linewidth = 0.6)  +
+  geom_text(data = LS.mod5_bt.cld,
+            aes(x = Plot_treatment, label = .group, y = ymax), 
+            vjust = -0.6, 
+            size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = LSBC_OnSod_colors) +
+  ylab("Late-Successional Biocrust Cover") +
+  xlab(NULL) +
+  labs(
+    title = "Late-Successional Biocrust Cover On-Sod and On-Control (model estimates + raw data)",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12)
+  ) 
+
+```
+
+Or, we could do raw data summaries with the cld letters superimposed. 
+
+```{r LSBC On-sod Raw data and summaries with cld letters imported}
+
+LSBC_onSOd_sum <- OnSod_dat %>%
+  group_by(Plot_treatment, Season) %>%
+  summarise(Mean = mean(LSBC_cover), SD = sd(LSBC_cover)) %>%
+  mutate(SE = SD/sqrt(20))
+
+LSBC_onSOd_sum <- LSBC_onSOd_sum %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+LSBC_onSOd_sum <- LSBC_onSOd_sum %>%
+  left_join(
+    LS.mod5_bt.cld %>% 
+      dplyr::select(Plot_treatment, Season, .group),
+    by = c("Plot_treatment", "Season")
+  )
+
+#### Plot of Raw Data with Means and SEs (Raw superimposed) ####
+
+LS_on <- ggplot() +
+  ylim(-1, 105) +
+  geom_point(data = LSBC_onSOd_sum,
+           aes(x = Plot_treatment, y = Mean, color = Plot_treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = LSBC_onSOd_sum,
+                aes(x = Plot_treatment,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+  geom_jitter(data = OnSod_dat,
+              aes(x = Plot_treatment, y = LSBC_cover, color = Plot_treatment),
+              width = 0.2,
+              alpha = 0.5) +
+ geom_text(data = LSBC_onSOd_sum,
+          inherit.aes = FALSE,
+          x = LSBC_onSOd_sum$Plot_treatment,
+          y = LSBC_onSOd_sum$ymax,
+          label = LSBC_onSOd_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = LSBC_OnSod_colors) +
+  ylab("Late-Successional Biocrust Cover (%)") +
+  xlab(NULL) +
+  labs(
+    title = "Late-Successional Biocrust Cover in On-Sod and On-Control Subplots",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) 
+
+LS_on
+```
+
+# 06. LMM for Total BSC Between-Sod/Controls 
+
+```{r LMM for Total BSC in Between plots}
+
+#### Build LM for Total BSC ~ Plot_treatment*Season + (1|Block/Plot) ####
+
+btw.mod1 <- lmer(total_BSC_cover ~ Subplot_Treatment*Season + (1|Block/Plot),
+             data = Between_dat)
+
+summary(btw.mod1) ## <-- once again, ran. effect at the Block level is effectively zero 
+ranef(btw.mod1)
+
+AIC(btw.mod1) ## 1010.666
+
+## post-hoc diagnostics 
+
+# look at residuals vs. fitted
+plot(btw.mod1) ## slight football shape  
+
+# assess residual normality
+qqnorm(resid(btw.mod1))
+qqline(resid(btw.mod1), col = "hotpink") ## poor fit at the tails but actually not terrible 
+
+#### Remove Block? ####
+
+btw.mod2 <- lmer(total_BSC_cover ~ Subplot_Treatment*Season + (1|Plot),
+             data = Between_dat)
+
+summary(btw.mod2) ## <-- singularity is fixed but results otherwise the same
+ranef(btw.mod2) ## Plot has a pretty significant effect 
+
+AIC(btw.mod2) ## 1008.67 <- basically exactly two points lower. 
+
+## post-hoc diagnostics
+
+plot(btw.mod2) ## basically identical 
+
+#### Sqrt transformation ####
+
+btw.mod3 <- lmer(sqrt(total_BSC_cover) ~ Subplot_Treatment*Season + (1|Block/Plot),
+             data = Between_dat)
+
+# singularity warning
+
+summary(btw.mod3) ## same problem as before --> block variance is basically zero
+AIC(btw.mod3) ## 511.32
+
+## post-hoc 
+
+plot(btw.mod3) ## tighter cluster near the top end
+
+qqnorm(resid(btw.mod3))
+qqline(resid(btw.mod3), col = "purple") ## qq actually looks worse to me 
+
+#### Try Arcsine square-root ####
+
+Between_dat <- Between_dat %>%
+  mutate(total_BSC_prop = total_BSC_cover/100) %>%
+  mutate(total_BSC_asin = asin(sqrt(total_BSC_prop)))
+
+btw.mod4 <- lmer(total_BSC_asin ~ Subplot_Treatment*Season + (1|Block/Plot),
+             data = Between_dat)
+
+summary(btw.mod4) ## block again estimated at 0 variance
+AIC(btw.mod4) ## 73.79
+
+##
+
+plot(btw.mod4) ## resids look better
+
+qqnorm(resid(btw.mod4))
+qqline(resid(btw.mod4), col = "blue") ## still issues at the bottom, but the top edge is better aligned 
+
+#### Remove Block Effect from Asin Model ####
+
+btw.mod5 <- lmer(total_BSC_asin ~ Subplot_Treatment*Season + (1|Plot),
+             data = Between_dat)
+
+summary(btw.mod5) ## block again estimated at 0 variance
+AIC(btw.mod5) ## 71.79 
+
+plot(btw.mod5) ## exactly the same 
+
+qqnorm(resid(btw.mod5))
+qqline(resid(btw.mod5), col = "turquoise") ## exactly the same 
+
+```
+
+I think the arcsine model is the best of this bunch as well. For now proceeding with the Block effect removed. 
+
+```{r Post-Hoc Analyses for LSBC OnSod or Control}
+
+anova(btw.mod5)
+
+#### estimate marginal means for each Season ####
+
+emm_season <- emmeans(btw.mod5, ~ Season)
+
+## Tukey-adjusted pairwise comparisons
+
+pairs(emm_season, adjust = "tukey")
+
+cld(emm_season, Letters = letters)
+
+#### estimate marginal means for treatment*season interaction ####
+
+emm_combo <- emmeans(btw.mod5, ~ Subplot_Treatment * Season)
+
+## tukey-adjusted pairwise comparisons
+pairs(emm_combo, adjust = "tukey")
+
+## generate cld for figures
+btw.mod5_cld <- cld(emm_combo, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+btw.mod5_cld$.group <- trimws(btw.mod5_cld$.group)
+```
+
+Back-transform estimates to the original scale
+
+```{r Back-transform Total BSC between plots and graph with original perc cover data}
+
+## create object describing what we did in the model 
+btw.rg <- ref_grid(btw.mod5, tran = "asin.sqrt")
+
+## calculate estimated marginal means and pairwise comparisons using the ref_grid above
+
+btw.mod5_emm_bt <- emmeans(btw.rg, ~ Subplot_Treatment*Season, type = "response")
+
+pairs(btw.mod5_emm_bt, type = "tukey")
+
+## Get back-transformed estimates and cld
+
+btw.mod5_bt.cld <- cld(btw.mod5_emm_bt, Letters = letters)
+btw.mod5_bt.cld$.group <- trimws(btw.mod5_bt.cld$.group)
+
+btw.mod5_bt.cld <- as.data.frame(btw.mod5_bt.cld)
+
+#### Plot using 0-1 proportional raw cover data and back-transformed model estimates ####
+
+## calculate positioning of error bars (mean +/- SE)
+
+btw.mod5_bt.cld$ymin <- btw.mod5_bt.cld$response - btw.mod5_bt.cld$SE
+btw.mod5_bt.cld$ymax <- btw.mod5_bt.cld$response + btw.mod5_bt.cld$SE
+
+#### Develop Color Palette ####
+
+total_btw_colors <- c("#e66101", "#5e3c99")
+
+ggplot() +
+  ylim(-.01, 1.05) +
+  geom_jitter(data = Between_dat, 
+             aes(x = Subplot_Treatment, y = total_BSC_prop, color = Subplot_Treatment),
+             width = 0.2,
+             alpha = 0.5) +
+  geom_point(data = btw.mod5_bt.cld, 
+             aes(x = Subplot_Treatment, y = response), 
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = btw.mod5_bt.cld,
+                aes(x = Subplot_Treatment, ymin = ymin, ymax = ymax),
+                width = 0.15,
+                linewidth = 0.6)  +
+  geom_text(data = btw.mod5_bt.cld,
+            aes(x = Subplot_Treatment, label = .group, y = ymax), 
+            vjust = -0.6, 
+            size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = total_btw_colors) +
+  ylab("Total Biocrust Cover") +
+  xlab(NULL) +
+  labs(
+    title = "Total Biocrust Cover Between Sods/Controls (model estimates + raw data)",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12)
+  ) 
+
+```
+
+Now just do raw data plus mean & SE. NOTE THAT n = 15 for between-sod/control plots (3 subplots per tx, 5 reps)
+
+```{r Total BSC between Raw data and summaries with cld letters imported}
+
+total_btw_sum <- Between_dat %>%
+  group_by(Subplot_Treatment, Season) %>%
+  summarise(Mean = mean(total_BSC_cover), SD = sd(total_BSC_cover)) %>%
+  mutate(SE = SD/sqrt(15))
+
+total_btw_sum <- total_btw_sum %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+total_btw_sum <- total_btw_sum %>%
+  left_join(
+    btw.mod5_bt.cld %>% 
+      dplyr::select(Subplot_Treatment, Season, .group),
+    by = c("Subplot_Treatment", "Season")
+  )
+
+#### Plot of Raw Data with Means and SEs (Raw superimposed) ####
+
+Total_btw <- ggplot() +
+  ylim(-1, 105) +
+  geom_point(data = total_btw_sum,
+           aes(x = Subplot_Treatment, y = Mean, color = Subplot_Treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = total_btw_sum,
+                aes(x = Subplot_Treatment,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+  geom_jitter(data = Between_dat,
+              aes(x = Subplot_Treatment, y = total_BSC_cover, color = Subplot_Treatment),
+              width = 0.2,
+              alpha = 0.5) +
+ geom_text(data = total_btw_sum,
+          inherit.aes = FALSE,
+          x = total_btw_sum$Subplot_Treatment,
+          y = total_btw_sum$ymax,
+          label = total_btw_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = total_btw_colors) +
+  ylab("Total Biocrust Cover (%)") +
+  xlab(NULL) +
+  labs(
+    title = "Total Biocrust Cover in Between-Sod and Between-Control Subplots",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) 
+
+Total_btw
+```
+
+# 07. LMM for LSBC Between Sods/Controls 
+
+```{r LMM for Total BSC in Between-Sod and Between-Control plots}
+
+#### Build LM for Total BSC ~ Subplot_Treatment*Season + (1|Block/Plot) ####
+
+LS.btw.mod1 <- lmer(LSBC_cover ~ Subplot_Treatment*Season + (1|Block/Plot),
+             data = Between_dat)
+
+summary(LS.btw.mod1) 
+
+AIC(LS.btw.mod1) ## 839.05
+
+## post-hoc diagnostics 
+
+# look at residuals vs. fitted
+plot(LS.btw.mod1) ## definite funnel shape  
+
+# assess residual normality
+qqnorm(resid(LS.btw.mod1))
+qqline(resid(LS.btw.mod1), col = "hotpink") ## poor fit at the tails 
+
+#### Try sqrt transformation ####
+
+LS.btw.mod2 <- lmer(sqrt(LSBC_cover) ~ Subplot_Treatment*Season + (1|Block/Plot),
+             data = Between_dat)
+
+summary(LS.btw.mod2) 
+
+AIC(LS.btw.mod2) ## 490.39
+
+## post-hocs
+
+plot(LS.btw.mod2) ## funky shape persists
+
+# assess residual normality
+qqnorm(resid(LS.btw.mod2))
+qqline(resid(LS.btw.mod2), col = "turquoise") ## looks significantly better
+
+#### Try arcsine sqrt for consistency with other models ####
+
+Between_dat <- Between_dat %>%
+  mutate(LSBC_prop = LSBC_cover/100) %>%
+  mutate(LSBC_asin = asin(sqrt(LSBC_prop)))
+
+## run model 
+LS.btw.mod3 <- lmer(LSBC_asin ~ Subplot_Treatment*Season + (1|Block/Plot),
+             data = Between_dat)
+
+summary(LS.btw.mod3) 
+
+AIC(LS.btw.mod3) ## -10.12
+
+## post-hoc tests
+
+plot(LS.btw.mod3) ## shape still odd
+
+qqnorm(resid(LS.btw.mod3))
+qqline(resid(LS.btw.mod3), col = "purple")
+
+```
+
+Hard to say actually which is the better fitting. Maybe for consistency keep with the asin transformed model? 
+
+```{r Post-Hoc Model Analyses for LSBC OnSod or Control}
+
+anova(LS.btw.mod3)
+
+#### estimate marginal means for each Season ####
+
+emm_season <- emmeans(LS.btw.mod3, ~ Season)
+
+## Tukey-adjusted pairwise comparisons
+
+pairs(emm_season, adjust = "tukey")
+
+cld(emm_season, Letters = letters)
+
+#### estimate marginal means for treatment*season interaction ####
+
+emm_combo <- emmeans(LS.btw.mod3, ~ Subplot_Treatment * Season)
+
+## tukey-adjusted pairwise comparisons
+pairs(emm_combo, adjust = "tukey")
+
+## generate cld for figures
+LS.btw.mod3_cld <- cld(emm_combo, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+LS.btw.mod3_cld$.group <- trimws(LS.btw.mod3_cld$.group)
+```
+
+Back-transform to the scale of the raw data. 
+
+```{r Calculate back-transformed Emmeans and plot with original perc cover data for LSBC between plots}
+
+## create object describing what we did in the model 
+LS.btw.rg <- ref_grid(LS.btw.mod3, tran = "asin.sqrt")
+
+## calculate estimated marginal means and pairwise comparisons using the ref_grid above
+
+LS.btw.mod3_emm_bt <- emmeans(LS.btw.rg, ~ Subplot_Treatment*Season, type = "response")
+
+pairs(LS.btw.mod3_emm_bt, type = "tukey")
+
+## Get back-transformed estimates and cld
+
+LS.btw.mod3_bt.cld <- cld(LS.btw.mod3_emm_bt, Letters = letters)
+LS.btw.mod3_bt.cld$.group <- trimws(LS.btw.mod3_bt.cld$.group)
+
+LS.btw.mod3_bt.cld <- as.data.frame(LS.btw.mod3_bt.cld)
+
+#### Plot using 0-1 proportional raw cover data and back-transformed model estimates ####
+
+## calculate positioning of error bars (mean +/- SE)
+
+LS.btw.mod3_bt.cld$ymin <- LS.btw.mod3_bt.cld$response - LS.btw.mod3_bt.cld$SE
+LS.btw.mod3_bt.cld$ymax <- LS.btw.mod3_bt.cld$response + LS.btw.mod3_bt.cld$SE
+
+#### Develop Color Palette ####
+
+LSBC_btw_colors <- c("#ca0020", "#0571b0")
+
+ggplot() +
+  ylim(-.01, 1.05) +
+  geom_jitter(data = Between_dat, 
+             aes(x = Subplot_Treatment, y = LSBC_prop, color = Subplot_Treatment),
+             width = 0.2,
+             alpha = 0.5) +
+  geom_point(data = LS.btw.mod3_bt.cld, 
+             aes(x = Subplot_Treatment, y = response), 
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = LS.btw.mod3_bt.cld,
+                aes(x = Subplot_Treatment, ymin = ymin, ymax = ymax),
+                width = 0.15,
+                linewidth = 0.6)  +
+  geom_text(data = LS.btw.mod3_bt.cld,
+            aes(x = Subplot_Treatment, label = .group, y = ymax), 
+            vjust = -0.6, 
+            size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = LSBC_btw_colors) +
+  ylab("Late-Successional Biocrust Cover") +
+  xlab(NULL) +
+  labs(
+    title = "Late-Successional Biocrust Cover Between Sods/Controls (model estimates + raw data)",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) 
+
+```
+
+Last on: raw means and SEs with raw data and cld imported
+
+```{r LSBC between plots raw data and summaries with cld letters imported}
+
+LS_btw_sum <- Between_dat %>%
+  group_by(Subplot_Treatment, Season) %>%
+  summarise(Mean = mean(LSBC_cover), SD = sd(LSBC_cover)) %>%
+  mutate(SE = SD/sqrt(15))
+
+LS_btw_sum <- LS_btw_sum %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+LS_btw_sum <- LS_btw_sum %>%
+  left_join(
+    LS.btw.mod3_bt.cld %>% 
+      dplyr::select(Subplot_Treatment, Season, .group),
+    by = c("Subplot_Treatment", "Season")
+  )
+
+#### Plot of Raw Data with Means and SEs (Raw superimposed) ####
+
+LS_btw <- ggplot() +
+  ylim(-1, 105) +
+  geom_point(data = LS_btw_sum,
+           aes(x = Subplot_Treatment, y = Mean, color = Subplot_Treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = LS_btw_sum,
+                aes(x = Subplot_Treatment,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+  geom_jitter(data = Between_dat,
+              aes(x = Subplot_Treatment, y = LSBC_cover, color = Subplot_Treatment),
+              width = 0.2,
+              alpha = 0.5) +
+ geom_text(data = LS_btw_sum,
+          inherit.aes = FALSE,
+          x = LS_btw_sum$Subplot_Treatment,
+          y = LS_btw_sum$ymax,
+          label = LS_btw_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = LSBC_btw_colors) +
+  ylab("Late-Successional Biocrust Cover (%)") +
+  xlab(NULL) +
+  labs(
+    title = "Late-Successional Biocrust Cover in Between-Sod and Between-Control Subplots",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) 
+
+LS_btw
+```
+
+# 08. Knit Together Total and LS plots for On-Sod and Between-Sod 
+
+```{r On and Between Total BSC}
+
+combo_total <- plot_grid(
+  total_on, 
+  Total_btw,
+  labels = c("A", "B"),  
+  ncol = 1,
+  align = "hv"
+)
+
+combo_total
+
+```
+
+```{r On & Between LSBC}
+
+combo_LS <- plot_grid(
+  LS_on,       
+  LS_btw,        
+  labels = c("A", "B"),  
+  ncol = 1,
+  align = "hv"
+)
+
+combo_LS
+
+```

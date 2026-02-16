@@ -1287,7 +1287,7 @@ LS_btw
 
 # 08. Knit Together Total and LS plots for On-Sod and Between-Sod 
 
-```{r On and Between Total BSC}
+```{r On and Between Total BSC, fig.height=10, out.height="800px"}
 
 combo_total <- plot_grid(
   total_on, 
@@ -1301,7 +1301,7 @@ combo_total
 
 ```
 
-```{r On & Between LSBC}
+```{r On & Between LSBC, fig.height=10, out.height="800px"}
 
 combo_LS <- plot_grid(
   LS_on,       

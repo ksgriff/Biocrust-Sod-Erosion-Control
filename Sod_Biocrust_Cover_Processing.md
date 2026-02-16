@@ -3296,7 +3296,7 @@ combo_total <- plot_grid(
 combo_total
 ```
 
-![](Sod_Biocrust_Cover_Processing_files/figure-gfm/On%20and%20Between%20Total%20BSC-1.png)<!-- -->
+<img src="Sod_Biocrust_Cover_Processing_files/figure-gfm/On and Between Total BSC-1.png" height="800px" />
 
 ``` r
 combo_LS <- plot_grid(
@@ -3310,4 +3310,4 @@ combo_LS <- plot_grid(
 combo_LS
 ```
 
-![](Sod_Biocrust_Cover_Processing_files/figure-gfm/On%20&%20Between%20LSBC-1.png)<!-- -->
+<img src="Sod_Biocrust_Cover_Processing_files/figure-gfm/On & Between LSBC-1.png" height="800px" />

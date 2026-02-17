@@ -14,7 +14,7 @@ knitr::opts_chunk$set(echo = TRUE)
 ```{r, echo=FALSE}
 
 ## Raw data file 
-
+data <- read.csv("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/SRP_Erosion_Ctrl/01_CLEANED_DATA/CAPSULE_DATA.csv")
 
 ```
     
@@ -32,3 +32,154 @@ library(multcomp)
 library(cowplot)
 
 ```
+
+# 01. Analysis Approach 
+
+Main question is how total biocrust cover, late-successional biocrust cover (LSBC), and Baileya multiradiata seedling count 
+
+1. Prep and clean data. Compile scripts into one document; make summarizations and compilation steps clean and replicable. 
+2. Data exploration following Zuur et al. (2008) to assess appropriateness of statistical approach.
+3. Data transformations as necessary
+4. **Analysis**:
+    4a. Linear Mixed models for % Total Biocrust and % LSBC 
+        1. Start with linear, gaussian models, increase complexity if needed 
+    4b. Poisson GLMM for Seedling Counts
+
+# 02. Data Prep and Cleaning 
+
+There are some pre-computed total columns in the dataset already, but there are errors. We need: 
+  1. A TotalHits column including all BSC and rock hits, but not BAMU
+  2. A TotalBiocrustHabitat column that excludes rocks 
+  3. A column called "Total_BSC" that includes light cyano + LSBC hits. Currently we just have light cyano only OR LSBC only. 
+  4. A total_bsc_cover column calculated as Total BSC hits divided by Total Habitat and multiplied by 100. 
+  
+There are also some inconsistencies in the naming of the Plot column, likely from Excel drag-and-drop problems. Fix those too. 
+
+```{r Data Prep}
+
+Total.bsc <- c("dark.cyano", "lichen", "moss", "light.cyano")
+lsbc <- c("dark.cyano", "lichen", "moss")
+not.hab <- c("gravel.1mm.2mm", "ss.2mm.10mm", "ms.10mm.30mm")
+
+data <- data %>%
+  mutate(total_hits = bare.soil + dark.cyano + lichen + moss + light.cyano + gravel.1mm.2mm + ss.2mm.10mm + ms.10mm.30mm) %>%
+  mutate(total_BSC = dark.cyano + lichen + moss + light.cyano) %>%
+  mutate(LSBC = dark.cyano + lichen + moss) %>%
+  mutate(not.hab = gravel.1mm.2mm + ss.2mm.10mm + ms.10mm.30mm) %>%
+  mutate(total.hab = total_hits - not.hab)
+
+#### Calculate percent covers ####
+
+data <- data %>%
+  mutate(total_bsc_cover = (total_BSC/total.hab)*100) %>%
+  mutate(lsbc_cover = (LSBC/total.hab)*100) %>%
+  mutate(lc_cover = (light.cyano/total.hab)*100)
+
+#### Check data structure, convert factors where needed ####
+
+str(data)
+
+## create a season factor
+
+data <- data %>%
+  mutate(Season = case_when(Date == "3/23/24" ~ "March_2024",
+                            Date == "10/27/24" ~ "Oct_2024",
+                            Date == "3/22/25" ~ "March_2025"))
+
+data$Season <- factor(data$Season)
+levels(data$Season)
+
+data <- data %>%
+  mutate(Season = fct_relevel(Season,"March_2024", "Oct_2024", "March_2025"))
+
+
+## fix naming of plots per block
+
+data <- data %>%
+  mutate(plot_fixed = paste0("p", Block, "_", Treatmentcode))
+
+## Assign Block, Plot, and Treatment as factors
+
+data <- data %>%
+  mutate(Block = factor(Block),
+         plot_fixed = factor(plot_fixed),
+         Treatment = factor(Treatment))
+
+str(data)
+
+```
+
+# 03.Data Exploration for Crust Cover
+
+```{r Zuur Checklist for Capsule Data}
+
+#### 01. Outliers X & Y ####
+
+ggplot(data, aes(y = lsbc_cover)) +
+  geom_boxplot() ## a few issues here
+
+ggplot(data, aes(y = total_bsc_cover)) +
+  geom_boxplot() ## a few towards the bottom end
+
+#### 02. Homogeneity of Variance ####
+
+## for late-successional 
+
+ggplot(data, aes(x = Treatment, y = lsbc_cover)) +
+  geom_boxplot() ## slightly higher var in control but not too bad
+
+## for total 
+
+ggplot(data, aes(x = Treatment, y = total_bsc_cover)) +
+  geom_boxplot() ## slightly higher var in control but not too bad
+
+
+#### 03. Normality/Distribution ####
+
+## late-successional
+hist(data$lsbc_cover, breaks = 100) ## looooots of zeros 
+
+qqnorm(data$lsbc_cover)
+qqline(data$lsbc_cover, col = "hotpink", lwd = 2) ## not great, but the model residuals are more important
+
+## total BSc=C
+
+hist(data$total_bsc_cover, breaks = 100) ## high on 100s (heavy left-skew)
+
+qqnorm(data$total_bsc_cover)
+qqline(data$total_bsc_cover, col = "purple", lwd = 2) ## Really not good
+
+#### 04. Zero Trouble ####
+
+## excess of zeros for lsbc, not total
+
+#### 0.5 Colinearity of Predictors ####
+
+## not really applicable since the "predictors" are essentially just the categorical treatments and seasons
+## we do want to include random effects for Block and Plot given the repeated measures
+
+#### 0.6 Relationships X & Y ####
+
+## LSBC cover over time and by treatment
+
+ggplot(data, aes(x = Treatment, y = lsbc_cover, fill = Treatment)) +
+  geom_boxplot() +
+  facet_wrap(~Season, ncol = 3)
+
+## Total BSC cover over time and by treatment 
+
+ggplot(data, aes(x = Treatment, y = total_bsc_cover, fill = Treatment)) +
+  geom_boxplot() +
+  facet_wrap(~Season, ncol = 3)
+
+#### 0.7 Interactions ####
+
+## From examining boxplots it looks like there is a pretty strong Seasonal effect on Treatment, particularly for total BSC (not really noticeable for LSBC)
+
+#### 0.8 Independence ####
+
+## Spatial and temporal dependence can be dealt with by adding random effects for Block/Plot.
+
+```
+
+

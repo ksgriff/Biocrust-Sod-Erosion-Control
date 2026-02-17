@@ -182,4 +182,50 @@ ggplot(data, aes(x = Treatment, y = total_bsc_cover, fill = Treatment)) +
 
 ```
 
+# 04. LMM for Total Biocrust Cover 
+
+We'll start out attempting a linear mixed model on the untransformed percent cover data. If fit is poor, we'll transform and adapt as necessary. 
+
+```{r LMM on Raw Perc Cover total bsc}
+
+LSBC.mod1 <- lmer(total_bsc_cover ~ Treatment*Season + (1|Block/plot_fixed),
+                  data = data)
+
+summary(LSBC.mod1)
+
+  ## estimated variance at the Plot:Block level is basically zero. 
+
+## post-hoc tests
+
+plot(LSBC.mod1) ## some strange patterns in the resids (backwards funnel)
+
+qqnorm(resid(LSBC.mod1))
+qqline(resid(LSBC.mod1), col = "hotpink") ## bad fit at bottom endge 
+
+#### Try a cube transformation to address left skew?
+
+LSBC.mod2 <- lmer(total_bsc_cover^3 ~ Treatment*Season + (1|Block/plot_fixed),
+                  data = data)
+
+summary(LSBC.mod2) ## <- same issue with plot/block variance
+
+## post-hoc tests
+
+plot(LSBC.mod2) ## still issues here
+
+qqnorm(resid(LSBC.mod2))
+qqline(resid(LSBC.mod2), col = "purple") ## resids actually much better 
+
+#### Try to adjust for variance estimate issues ####
+
+mod <- lme(total_bsc_cover^3 ~ Treatment*Season,
+           random = ~1 | Block,
+           correlation = corCompSymm(form = ~1 | Block/plot_fixed),
+           data = data)
+
+summary(mod)
+
+anova(mod)
+
+```
 

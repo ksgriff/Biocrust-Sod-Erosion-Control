@@ -1,0 +1,34 @@
+---
+title: "Capsule_Cover_Analysis"
+author: "Keven Griffen"
+date: "`r Sys.Date()`"
+output: github_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## 00.a Data Uploads
+
+```{r, echo=FALSE}
+
+## Raw data file 
+
+
+```
+    
+## 00.b Load Packages
+
+```{r, include=FALSE}
+
+library(tidyverse)
+library(lme4)
+library(lmerTest)
+library(glmmTMB)
+library(emmeans)
+library(DHARMa)
+library(multcomp)
+library(cowplot)
+
+```

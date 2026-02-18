@@ -107,6 +107,14 @@ data <- data %>%
 
 str(data)
 
+#### rename any "pellet" treatments to "capsule" ####
+
+data <- data %>%
+  mutate(Treatment = as.character(Treatment),
+         Treatment = recode(Treatment, "pellet" = "capsule"),
+         Treatment = factor(Treatment),
+         Treatment = fct_relevel(Treatment, "broadcast", "capsule", "control")) ## purely for plot aesthetics later
+
 ```
 
 # 03.Data Exploration for Crust Cover
@@ -188,44 +196,566 @@ We'll start out attempting a linear mixed model on the untransformed percent cov
 
 ```{r LMM on Raw Perc Cover total bsc}
 
-LSBC.mod1 <- lmer(total_bsc_cover ~ Treatment*Season + (1|Block/plot_fixed),
+total.mod1 <- lmer(total_bsc_cover ~ Treatment*Season + (1|Block/plot_fixed),
                   data = data)
 
-summary(LSBC.mod1)
+summary(total.mod1)
 
   ## estimated variance at the Plot:Block level is basically zero. 
 
 ## post-hoc tests
 
-plot(LSBC.mod1) ## some strange patterns in the resids (backwards funnel)
+plot(total.mod1) ## some strange patterns in the resids (backwards funnel)
 
-qqnorm(resid(LSBC.mod1))
-qqline(resid(LSBC.mod1), col = "hotpink") ## bad fit at bottom endge 
+qqnorm(resid(total.mod1))
+qqline(resid(total.mod1), col = "hotpink") ## bad fit at bottom endge 
 
 #### Try a cube transformation to address left skew?
 
-LSBC.mod2 <- lmer(total_bsc_cover^3 ~ Treatment*Season + (1|Block/plot_fixed),
+total.mod2 <- lmer(total_bsc_cover^3 ~ Treatment*Season + (1|Block/plot_fixed),
                   data = data)
 
-summary(LSBC.mod2) ## <- same issue with plot/block variance
+summary(total.mod2) ## <- same issue with plot/block variance
 
 ## post-hoc tests
 
-plot(LSBC.mod2) ## still issues here
+plot(total.mod2) ## still issues here
 
-qqnorm(resid(LSBC.mod2))
-qqline(resid(LSBC.mod2), col = "purple") ## resids actually much better 
+qqnorm(resid(total.mod2))
+qqline(resid(total.mod2), col = "purple") ## resids actually much better 
 
 #### Try to adjust for variance estimate issues ####
 
-mod <- lme(total_bsc_cover^3 ~ Treatment*Season,
-           random = ~1 | Block,
-           correlation = corCompSymm(form = ~1 | Block/plot_fixed),
-           data = data)
+##Try removing plot from random effect structure? 
 
-summary(mod)
+total.mod3 <- lmer(total_bsc_cover^3 ~ Treatment*Season + (1|Block),
+                  data = data)
 
-anova(mod)
+summary(total.mod3) ## <- convergence warning 
+
+## post-hoc tests
+
+plot(total.mod3) ## still issues here
+
+qqnorm(resid(total.mod3))
+qqline(resid(total.mod3), col = "orange")
+
+#### Try just plot? More in line with what I think Darren did ####
+
+total.mod4 <- lmer(total_bsc_cover^3 ~ Treatment*Season + (1|plot_fixed),
+                  data = data)
+
+summary(total.mod4) ## also throws a convergence warning. 
+
+ranef(total.mod4)
+
+```
+
+Seems like there are some issues here: model is really complex but data really don't vary that much between treatments, plots, or blocks and differences in total cover seem to be mainly related to light cyano colonization (which is high everywhere). We can test that directly and see if it supports omission from the paper. 
+
+# 05. LMM for Light Cyano Cover
+
+```{r Light Cyano model}
+
+#### Light data exploration ####
+
+hist(data$lc_cover, breaks = 100) ## slightly left-skewed
+
+ggplot(data, aes(x = Treatment, y = lc_cover, fill = Treatment)) +
+  geom_boxplot() +
+  facet_wrap(~Season, ncol = 3) ## essentially exactly the same, with more variance in control 
+
+#### Build Model ####
+
+LC_mod1 <- lmer(lc_cover ~ Treatment*Season + (1|Block/plot_fixed),
+                data = data)
+
+summary(LC_mod1)
+AIC(LC_mod1)
+
+## post-hoc tests
+
+plot(LC_mod1) ## a little weird but look okay
+
+qqnorm(resid(LC_mod1))
+qqline(resid(LC_mod1), col = "hotpink") ## fit is actually great
+
+#### Drop Interaction of Treatment and Season? ####
+
+LC_mod2 <- lmer(lc_cover ~ Treatment + Season + (1|Block/plot_fixed),
+                data = data)
+
+summary(LC_mod2) ## singular fit
+AIC(LC_mod2) ## AIC higher
+
+## keep interaction in the model 
+```
+
+Get estimated marginal means and differences between treatments for LC_mod1.
+
+```{r Post-Hoc Analyses for LC}
+
+anova(LC_mod1)
+
+#### estimate marginal means for each Season ####
+
+emm_season <- emmeans(LC_mod1, ~ Season)
+
+## Tukey-adjusted pairwise comparisons
+
+pairs(emm_season, adjust = "tukey")
+
+cld(emm_season, Letters = letters)
+
+#### estimate marginal means for treatment*season interaction ####
+
+emm_combo <- emmeans(LC_mod1, ~ Treatment * Season)
+
+## tukey-adjusted pairwise comparisons
+pairs(emm_combo, adjust = "tukey")
+
+## generate cld for figures
+LC.mod1_cld <- cld(emm_combo, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+LC.mod1_cld$.group <- trimws(LC.mod1_cld$.group)
+```
+
+# 05.b Plot Raw Data w cld letters imported
+
+```{r LC plot}
+
+lc_sum <- data %>%
+  group_by(Treatment, Season) %>%
+  summarise(Mean = mean(lc_cover), SD = sd(lc_cover)) %>%
+  mutate(SE = SD/sqrt(10)) ## 10 blocks with 1 rep of each treatment = 10 reps per tx per time period
+
+lc_sum <- lc_sum %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+lc_sum <- lc_sum %>%
+  left_join(
+    LC.mod1_cld %>% 
+      dplyr::select(Treatment, Season, .group),
+    by = c("Treatment", "Season")
+  )
+
+#### Plot It, Chewie ####
+
+lc_colors = c("#56B4E9", "#009E73", "#D55E00")
+
+lc_plot <- ggplot() +
+  ylim(-1, 105) +
+  geom_point(data = lc_sum,
+           aes(x = Treatment, y = Mean, color = Treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = lc_sum,
+                aes(x = Treatment,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+  geom_jitter(data = data,
+              aes(x = Treatment, y = lc_cover, color = Treatment),
+              width = 0.2,
+              alpha = 0.6) +
+ geom_text(data = lc_sum,
+          inherit.aes = FALSE,
+          x = lc_sum$Treatment,
+          y = lc_sum$ymax,
+          label = lc_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = lc_colors) +
+  ylab("Light Cyanobacterial Cover (%)") +
+  xlab(NULL) +
+  labs(
+    title = "Light Cyanobacterial Cover",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) 
+
+lc_plot
+```
+
+Conclusions from this: 
+  1. LC lower thatn treated plots in first two seasons
+  2. By Spring of 2025 the difference had evened out
+  3. Overall, LC declined over the course of the experiment. 
+
+# 06. LMM for LSBC Cover
+
+```{r LSBC Model}
+
+#### Run maximal model ####
+
+LSBC.mod1 <- lmer(lsbc_cover ~ Treatment*Season + (1|Block/plot_fixed),
+                  data = data)
+
+summary(LSBC.mod1)
+
+## post-hoc tests
+
+plot(LSBC.mod1)
+
+qqnorm(resid(LSBC.mod1))
+qqline(resid(LSBC.mod1), col = "purple") ## not too bad --> minimal issues at upper tails
+
+#### Try sqrt? ####
+
+LSBC.mod2 <- lmer(sqrt(lsbc_cover) ~ Treatment*Season + (1|Block/plot_fixed),
+                  data = data)
+
+summary(LSBC.mod2)
+
+## post-hoc tests
+
+plot(LSBC.mod2)
+
+qqnorm(resid(LSBC.mod2))
+qqline(resid(LSBC.mod2), col = "pink") ## fit is definitely better
+
+  ## interesting that some of the effects have changed? 
+
+```
+
+Seems like sqrt is a better fitting model. Want to get back-transformed model estimates for that. 
+
+```{r Post-Hoc analyses for LSBC cover}
+
+## create object describing what we did in the model 
+LSBC.rg <- ref_grid(LSBC.mod2, tran = "sqrt")
+
+## calculate estimated marginal means and pairwise comparisons using the ref_grid above
+
+LSBC.mod2_emm <- emmeans(LSBC.rg, ~ Treatment*Season, type = "response")
+
+pairs(LSBC.mod2_emm, type = "tukey")
+
+## Get back-transformed estimates and cld
+
+LSBC.mod2.cld <- cld(LSBC.mod2_emm, Letters = letters)
+LSBC.mod2.cld$.group <- trimws(LSBC.mod2.cld$.group) ## trim leading white space before letters
+
+LSBC.mod2.cld <- as.data.frame(LSBC.mod2.cld)
+
+```
+
+## 06.b Plot LSBC Cover Data
+
+```{r LSBC plot capsules}
+
+lsbc_sum <- data %>%
+  group_by(Treatment, Season) %>%
+  summarise(Mean = mean(lsbc_cover), SD = sd(lsbc_cover)) %>%
+  mutate(SE = SD/sqrt(10)) ## 10 blocks with 1 rep of each treatment = 10 reps per tx per time period
+
+lsbc_sum <- lsbc_sum %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+lsbc_sum <- lsbc_sum %>%
+  left_join(
+    LSBC.mod2.cld %>% 
+      dplyr::select(Treatment, Season, .group),
+    by = c("Treatment", "Season")
+  )
+
+#### Plot ####
+
+lc_colors = c("#56B4E9", "#009E73", "#D55E00")
+
+lsbc_plot <- ggplot() +
+  ylim(-1, 105) +
+  geom_point(data = lsbc_sum,
+           aes(x = Treatment, y = Mean, color = Treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = lsbc_sum,
+                aes(x = Treatment,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+  geom_jitter(data = data,
+              aes(x = Treatment, y = lsbc_cover, color = Treatment),
+              width = 0.2,
+              alpha = 0.6) +
+ geom_text(data = lsbc_sum,
+          inherit.aes = FALSE,
+          x = lsbc_sum$Treatment,
+          y = lsbc_sum$ymax,
+          label = lsbc_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = lc_colors) +
+  ylab("Late-Successional Biocrust Cover (%)") +
+  xlab(NULL) +
+  labs(
+    title = "Late-Successional Biocrust Cover",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) 
+
+lsbc_plot
+```
+
+Seems to suggest that: 
+  1. Initially, LS was actually higher in control plots
+  2. By Spring of 2025, LSBC cover was higher in broadcast and capsule plots, but the increase relative to control was not statistically significant
+  3. There was also not a statistically significant increase over time, BUT LC actually globally declined over the study --> maybe just a bad time to be a biocrust!
+  
+# 07. BAMU Seedling Counts
+
+Both the capsules and the broadcast mix included Baileya multiradiata (Desert Marigold) seeds. Want to compare efficacy of seedling establishment by treatment. 
+
+```{r Data Exploration}
+
+#### 01. Outliers X & Y ####
+
+ggplot(data, aes(y = BAMUseedlings)) +
+  geom_boxplot() ## Issues here (basically anything non-zero is an outlier)
+
+#### 02. Homogeneity of Variance ####
+
+## By treatment
+
+ggplot(data, aes(x = Treatment, y = BAMUseedlings)) +
+  geom_boxplot() ## slightly higher var in broadcast/capsule
+
+## By Season 
+ggplot(data, aes(x = Season, y = BAMUseedlings)) +
+  geom_boxplot() ## way unequal (none after March 2024)
+
+#### 03. Normality/Distribution ####
+
+hist(data$BAMUseedlings, breaks = 20) ## looooots of zeros 
+
+qqnorm(data$BAMUseedlings)
+qqline(data$BAMUseedlings, col = "hotpink", lwd = 2) ## not great, but the model residuals are more important
+
+  ## probably want to use a Poisson (or ZIP or ZINB) model
+
+#### 04. Zero Trouble ####
+
+## already know there are too many zeros
+
+#### 0.5 Colinearity of Predictors ####
+
+## not really applicable since the "predictors" are essentially just the categorical treatments and seasons
+## we do want to include random effects for Block and Plot given the repeated measures
+
+#### 0.6 Relationships X & Y ####
+
+ggplot(data, aes(x = Treatment, y = BAMUseedlings, fill = Treatment)) +
+  geom_boxplot() +
+  facet_wrap(~Season, ncol = 3)
+
+## Total BSC cover over time and by treatment 
+
+ggplot(data, aes(x = Treatment, y = total_bsc_cover, fill = Treatment)) +
+  geom_boxplot() +
+  facet_wrap(~Season, ncol = 3)
+
+#### 0.7 Interactions ####
+
+## Really only got seedlings to come up in March 2024
+
+#### 0.8 Independence ####
+
+## Spatial and temporal dependence can be dealt with by adding random effects for Block/Plot.
+
+```
+
+We want to start with a basic poisson GLMM, then move to zero-inflated models if necessary. 
+
+```{r Models for seedlings}
+
+#### Build max poisson model ####
+
+bamu.mod1 <- glmmTMB(BAMUseedlings ~ Treatment*Season + (1|Block/plot_fixed),
+                     data = data,
+                     family = "poisson")
+
+summary(bamu.mod1)
+
+  ## get all NaNs for model estimates...check zero inflation and dispersion issues (we likely have these)
+  ## model seemed to have converged just fine, but the lack of calculations suggests there are bigger issues
+
+qqnorm(resid(bamu.mod1))
+qqline(resid(bamu.mod1), col = "orange")
+
+sims <- simulateResiduals(bamu.mod1, n = 1000)
+
+plot(sims)
+
+testDispersion(sims) ## actually not bad
+testZeroInflation(sims) ## also not coming out as significant but let's try correcting for it with a ZIP anyway
+
+#### Try ZIP model ####
+
+bamu.mod2 <- glmmTMB(BAMUseedlings ~ Treatment*Season + (1|Block/plot_fixed),
+                     data = data,
+                     family = "poisson",
+                     ziformula = ~1)
+
+summary(bamu.mod2) ## finally get a convergence warning here; ZIP induces extra complexity and we don't have zero inflation per se, just a lot of zeros (ie, treatment failure over time)
+```
+
+Based on research on CrossValidated and vignettes from Ben Bolker (glmmTMB dev), the issue here is probably that there are multiple combinations of treatment and Season where BAMUseedlings is **always zero**
+
+One thing we could consider is to just test the Spring 2024 condition, where we at least know that there are real counts to deal with. That shows us how effective the treatments were compared to one another in the single timepoint where we have any data. 
+
+```{r Examine Spring 2024 Only}
+
+first_dat <- data %>%
+  filter(Season == "March_2024")
+
+#### Model with Just Treatment for March 2024 ####
+
+bamu.mod3 <- glmmTMB(BAMUseedlings ~ Treatment + (1|Block),
+                     data = data,
+                     family = "poisson")
+
+summary(bamu.mod3)
+
+## post-hocs
+
+sims <- simulateResiduals(bamu.mod3, n = 1000)
+
+plot(sims)
+
+plot(resid(bamu.mod3))
+
+testDispersion(sims) ## dispersion issues present --> disp. parameter = 5.09
+testZeroInflation(sims) ## zero-inflation present
+
+#### Add ZI formula ####
+
+bamu.mod4 <- glmmTMB(BAMUseedlings ~ Treatment + (1|Block),
+                     data = data,
+                     family = "poisson",
+                     ziformula = ~1)
+
+summary(bamu.mod4)
+
+## post-hocs
+
+sims <- simulateResiduals(bamu.mod4, n = 1000)
+
+plot(sims) ## that actually seems to have worked really well 
+
+testDispersion(sims) ## fixed
+testZeroInflation(sims) ## also fixed
+```
+
+So, the model we can work with here is bamu.mod4, which is a ZIP model (zero-inflated poisson).
+
+We should be able to still extract model estimates using emmeans. What I think we want are the expected counts after correcting for Zero-Inflation here. 
+
+```{r Emmeans for seedling data}
+
+emm_trt <- emmeans(bamu.mod4, ~ Treatment, 
+                   component = "response",
+                   type = "response")
+
+pairs(emm_trt, type = "response")
+
+## get cld and convert to data frame 
+
+bamu.cld <- cld(emm_trt, Letters = letters)
+bamu.cld$.group <- trimws(bamu.cld$.group)
+
+bamu.cld <- as.data.frame(bamu.cld)
+
+```
+
+Now we want to plot, but we only want to include the cld letters for the first panel. 
+
+```{r Plot for Seedling Counts}
+
+## calculate summary dataset ##
+
+bamu_sum <- data %>%
+  group_by(Treatment, Season) %>%
+  summarise(Mean = mean(BAMUseedlings), SD = sd(BAMUseedlings)) %>%
+  mutate(SE = SD/sqrt(10)) ## 10 blocks with 1 rep of each treatment = 10 reps per tx per time period
+
+bamu_sum <- bamu_sum %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## create a bamu_sum_24 sub-dataset with the cld letters ##
+
+bamu_sum_24 <- bamu_sum %>%
+  filter(Season == "March_2024")
+
+bamu_sum_24 <- bamu_sum_24 %>%
+  left_join(
+    bamu.cld %>% 
+      dplyr::select(Treatment, .group),
+    by = c("Treatment")
+  )
+
+#### Plot ####
+
+lc_colors = c("#56B4E9", "#009E73", "#D55E00")
+
+bamu_plot <- ggplot() +
+  ylim(-1, 20) +
+  geom_point(data = bamu_sum,
+           aes(x = Treatment, y = Mean, color = Treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = bamu_sum,
+                aes(x = Treatment,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+  geom_jitter(data = data,
+              aes(x = Treatment, y = BAMUseedlings, color = Treatment),
+              width = 0.2,
+              height = 0,
+              alpha = 0.6) +
+ geom_text(data = bamu_sum_24,
+          inherit.aes = FALSE,
+          x = bamu_sum_24$Treatment,
+          y = bamu_sum_24$ymax,
+          label = bamu_sum_24$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = lc_colors) +
+  ylab("Baileya multiradiata Seedlings (Count)") +
+  xlab(NULL) +
+  labs(
+    title = "Baileya multiradiata Seedlings",
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(angle = 45, hjust = 1)
+  ) 
+
+bamu_plot
 
 ```
 

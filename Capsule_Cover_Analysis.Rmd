@@ -324,7 +324,7 @@ qqline(resid(LC_mod3), col = "hotpink") ## I think the fit here is worse than in
 
 In Helen's analysis, Asin fit better --> I'm not seeing that, and it also alters the significance of treatment variables. 
 
-```{r Audit differences between my data and Helen's}
+```{r Audit differences between my data and Helens}
 
 data <- data %>%
   mutate(og_lc_rounded = round(LCyanoCover, digits = 2)) %>%
@@ -332,6 +332,11 @@ data <- data %>%
   mutate(lc_diff_detail = if_else(og_lc_rounded == new_lc_rounded,
                               NA_character_,
                               paste0(og_lc_rounded, " → ", new_lc_rounded)))
+
+data %>%
+  filter(!is.na(lc_diff_detail)) %>%
+  dplyr::select(lc_diff_detail) %>%
+  print()
 
 ```
 
@@ -452,8 +457,14 @@ data <- data %>%
                               NA_character_,
                               paste0(og_lsbc_rounded, " → ", new_lsbc_rounded)))
 
+data %>%
+  filter(!is.na(lsbc_diff_detail)) %>%
+  dplyr::select(lsbc_diff_detail) %>%
+  print()
+
 ```
 
+Slightly different values between the cleaned and uncleaned data. 
 
 ```{r LSBC Model}
 

@@ -90,7 +90,10 @@ data$Season <- factor(data$Season)
 levels(data$Season)
 
 data <- data %>%
-  mutate(Season = fct_relevel(Season,"March_2024", "Oct_2024", "March_2025"))
+  mutate(Season = fct_relevel(Season,"March_2024", "Oct_2024", "March_2025")) %>%
+  mutate(Season = fct_recode(Season, "March 2024" = "March_2024",
+                                      "October 2024" = "Oct_2024",
+                                      "March 2025" = "March_2025"))
 
 
 ## fix naming of plots per block
@@ -280,6 +283,14 @@ plot(LC_mod1) ## a little weird but look okay
 qqnorm(resid(LC_mod1))
 qqline(resid(LC_mod1), col = "hotpink") ## fit is actually great
 
+#### Compare without Plot as fixed effect ####
+
+LC_mod1.5 <- lmer(lc_cover ~ Treatment*Season + (1|Block),
+                data = data)
+
+summary(LC_mod1.5)
+AIC(LC_mod1.5) ## no difference 
+
 #### Drop Interaction of Treatment and Season? ####
 
 LC_mod2 <- lmer(lc_cover ~ Treatment + Season + (1|Block/plot_fixed),
@@ -289,7 +300,44 @@ summary(LC_mod2) ## singular fit
 AIC(LC_mod2) ## AIC higher
 
 ## keep interaction in the model 
+
+#### Try arcsine square-root transformation ####
+
+data <- data %>%
+  mutate(lc_prop = lc_cover/100) %>%
+  mutate(asin_lc = asin(sqrt(lc_prop)))
+
+LC_mod3 <- lmer(asin_lc ~ Treatment + Season + Treatment*Season + (1|Block),
+                data = data) ## make sure it's the same as Helen's syntax, just in case 
+
+summary(LC_mod3)
+AIC(LC_mod3)
+
+## post-hoc tests
+
+plot(LC_mod3) ## a little weird but look okay
+
+qqnorm(resid(LC_mod3))
+qqline(resid(LC_mod3), col = "hotpink") ## I think the fit here is worse than in the un-transformed model
+
 ```
+
+In Helen's analysis, Asin fit better --> I'm not seeing that, and it also alters the significance of treatment variables. 
+
+```{r Audit differences between my data and Helen's}
+
+data <- data %>%
+  mutate(og_lc_rounded = round(LCyanoCover, digits = 2)) %>%
+  mutate(new_lc_rounded = round(lc_cover, digits = 2)) %>%
+  mutate(lc_diff_detail = if_else(og_lc_rounded == new_lc_rounded,
+                              NA_character_,
+                              paste0(og_lc_rounded, " → ", new_lc_rounded)))
+
+```
+
+There are a few places where there were errors in the pre-calculated "total cover" columns in excel that have been rectified in my script. Keep going with the columns calculated in-script (errors corrected). 
+
+***LC_mod1 is thus the best fitting model***
 
 Get estimated marginal means and differences between treatments for LC_mod1.
 
@@ -349,6 +397,11 @@ lc_colors = c("#56B4E9", "#009E73", "#D55E00")
 
 lc_plot <- ggplot() +
   ylim(-1, 105) +
+   geom_jitter(data = data,
+              aes(x = Treatment, y = lc_cover, color = Treatment),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
   geom_point(data = lc_sum,
            aes(x = Treatment, y = Mean, color = Treatment),
              size = 3, 
@@ -359,10 +412,6 @@ lc_plot <- ggplot() +
                     ymax = Mean + SE),
                 width = 0.15,
                 linewidth = 0.6) +
-  geom_jitter(data = data,
-              aes(x = Treatment, y = lc_cover, color = Treatment),
-              width = 0.2,
-              alpha = 0.6) +
  geom_text(data = lc_sum,
           inherit.aes = FALSE,
           x = lc_sum$Treatment,
@@ -374,15 +423,15 @@ lc_plot <- ggplot() +
   scale_color_manual(values = lc_colors) +
   ylab("Light Cyanobacterial Cover (%)") +
   xlab(NULL) +
-  labs(
-    title = "Light Cyanobacterial Cover",
-    color = "Treatment") +
   theme_light() +
   theme(
     strip.background = element_rect(fill = "black"),
     strip.text = element_text(color = "white", size = 12),
-    axis.text.x = element_text(angle = 45, hjust = 1)
-  ) 
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
+  )
 
 lc_plot
 ```
@@ -393,6 +442,18 @@ Conclusions from this:
   3. Overall, LC declined over the course of the experiment. 
 
 # 06. LMM for LSBC Cover
+
+```{r Audit differences between cleaned and uncleaned data}
+
+data <- data %>%
+  mutate(og_lsbc_rounded = round(LSBcover, digits = 2)) %>%
+  mutate(new_lsbc_rounded = round(lsbc_cover, digits = 2)) %>%
+  mutate(lsbc_diff_detail = if_else(og_lsbc_rounded == new_lsbc_rounded,
+                              NA_character_,
+                              paste0(og_lsbc_rounded, " → ", new_lsbc_rounded)))
+
+```
+
 
 ```{r LSBC Model}
 
@@ -426,27 +487,45 @@ qqline(resid(LSBC.mod2), col = "pink") ## fit is definitely better
 
   ## interesting that some of the effects have changed? 
 
+#### Compare to Helen's Output (remove plot effect) ####
+
+LSBC.mod3 <- lmer(sqrt(lsbc_cover) ~ Treatment*Season + (1|Block),
+                  data = data)
+
+summary(LSBC.mod3)
+
+anova(LSBC.mod3)
+
+## post-hoc tests
+
+plot(LSBC.mod3)
+
+qqnorm(resid(LSBC.mod3))
+qqline(resid(LSBC.mod3), col = "pink")
+
 ```
 
-Seems like sqrt is a better fitting model. Want to get back-transformed model estimates for that. 
+Seems like sqrt is a better fitting model. Want to get back-transformed model estimates for that; Helen used just Block as random effect. 
 
 ```{r Post-Hoc analyses for LSBC cover}
 
+anova(LSBC.mod3)
+
 ## create object describing what we did in the model 
-LSBC.rg <- ref_grid(LSBC.mod2, tran = "sqrt")
+LSBC.rg <- ref_grid(LSBC.mod3, tran = "sqrt")
 
 ## calculate estimated marginal means and pairwise comparisons using the ref_grid above
 
-LSBC.mod2_emm <- emmeans(LSBC.rg, ~ Treatment*Season, type = "response")
+LSBC.mod3_emm <- emmeans(LSBC.rg, ~ Treatment*Season, type = "response")
 
-pairs(LSBC.mod2_emm, type = "tukey")
+pairs(LSBC.mod3_emm, type = "tukey")
 
 ## Get back-transformed estimates and cld
 
-LSBC.mod2.cld <- cld(LSBC.mod2_emm, Letters = letters)
-LSBC.mod2.cld$.group <- trimws(LSBC.mod2.cld$.group) ## trim leading white space before letters
+LSBC.mod3.cld <- cld(LSBC.mod3_emm, Letters = letters)
+LSBC.mod3.cld$.group <- trimws(LSBC.mod3.cld$.group) ## trim leading white space before letters
 
-LSBC.mod2.cld <- as.data.frame(LSBC.mod2.cld)
+LSBC.mod3.cld <- as.data.frame(LSBC.mod3.cld)
 
 ```
 
@@ -467,7 +546,7 @@ lsbc_sum <- lsbc_sum %>%
 
 lsbc_sum <- lsbc_sum %>%
   left_join(
-    LSBC.mod2.cld %>% 
+    LSBC.mod3.cld %>% 
       dplyr::select(Treatment, Season, .group),
     by = c("Treatment", "Season")
   )
@@ -478,6 +557,11 @@ lc_colors = c("#56B4E9", "#009E73", "#D55E00")
 
 lsbc_plot <- ggplot() +
   ylim(-1, 105) +
+  geom_jitter(data = data,
+              aes(x = Treatment, y = lsbc_cover, color = Treatment),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
   geom_point(data = lsbc_sum,
            aes(x = Treatment, y = Mean, color = Treatment),
              size = 3, 
@@ -488,10 +572,6 @@ lsbc_plot <- ggplot() +
                     ymax = Mean + SE),
                 width = 0.15,
                 linewidth = 0.6) +
-  geom_jitter(data = data,
-              aes(x = Treatment, y = lsbc_cover, color = Treatment),
-              width = 0.2,
-              alpha = 0.6) +
  geom_text(data = lsbc_sum,
           inherit.aes = FALSE,
           x = lsbc_sum$Treatment,
@@ -503,14 +583,14 @@ lsbc_plot <- ggplot() +
   scale_color_manual(values = lc_colors) +
   ylab("Late-Successional Biocrust Cover (%)") +
   xlab(NULL) +
-  labs(
-    title = "Late-Successional Biocrust Cover",
-    color = "Treatment") +
   theme_light() +
   theme(
     strip.background = element_rect(fill = "black"),
     strip.text = element_text(color = "white", size = 12),
-    axis.text.x = element_text(angle = 45, hjust = 1)
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
   ) 
 
 lsbc_plot
@@ -625,7 +705,7 @@ One thing we could consider is to just test the Spring 2024 condition, where we 
 ```{r Examine Spring 2024 Only}
 
 first_dat <- data %>%
-  filter(Season == "March_2024")
+  filter(Season == "March 2024")
 
 #### Model with Just Treatment for March 2024 ####
 
@@ -704,7 +784,7 @@ bamu_sum <- bamu_sum %>%
 ## create a bamu_sum_24 sub-dataset with the cld letters ##
 
 bamu_sum_24 <- bamu_sum %>%
-  filter(Season == "March_2024")
+  filter(Season == "March 2024")
 
 bamu_sum_24 <- bamu_sum_24 %>%
   left_join(
@@ -719,21 +799,21 @@ lc_colors = c("#56B4E9", "#009E73", "#D55E00")
 
 bamu_plot <- ggplot() +
   ylim(-1, 20) +
-  geom_point(data = bamu_sum,
+   geom_jitter(data = first_dat,
+              aes(x = Treatment, y = BAMUseedlings, color = Treatment),
+              width = 0.2,
+              height = 0,
+              alpha = 0.6) +
+  geom_point(data = bamu_sum_24,
            aes(x = Treatment, y = Mean, color = Treatment),
              size = 3, 
              color = "black") +
-  geom_errorbar(data = bamu_sum,
+  geom_errorbar(data = bamu_sum_24,
                 aes(x = Treatment,
                     ymin = Mean - SE,
                     ymax = Mean + SE),
                 width = 0.15,
                 linewidth = 0.6) +
-  geom_jitter(data = data,
-              aes(x = Treatment, y = BAMUseedlings, color = Treatment),
-              width = 0.2,
-              height = 0,
-              alpha = 0.6) +
  geom_text(data = bamu_sum_24,
           inherit.aes = FALSE,
           x = bamu_sum_24$Treatment,
@@ -745,17 +825,39 @@ bamu_plot <- ggplot() +
   scale_color_manual(values = lc_colors) +
   ylab("Baileya multiradiata Seedlings (Count)") +
   xlab(NULL) +
-  labs(
-    title = "Baileya multiradiata Seedlings",
-    color = "Treatment") +
   theme_light() +
   theme(
     strip.background = element_rect(fill = "black"),
     strip.text = element_text(color = "white", size = 12),
-    axis.text.x = element_text(angle = 45, hjust = 1)
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
   ) 
 
 bamu_plot
+
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/capsule_bamu.pdf", plot = bamu_plot, width = 6, height = 6)
+
+```
+
+# 08. Plots for Publication
+
+Format the Crust Cover Data into a stacked comparison graph with cowplot. 
+
+```{r Stacked Crust Cover Graph}
+
+bsc_plot_all <- plot_grid(
+  lc_plot,
+  lsbc_plot,
+  labels = "AUTO",
+  ncol = 1,
+  align = "hv"
+)
+
+bsc_plot_all
+
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/capsule_bsc.pdf", plot = bsc_plot_all, width = 12, height = 8)
 
 ```
 

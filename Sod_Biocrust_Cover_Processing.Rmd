@@ -1565,5 +1565,7 @@ all_plots <- plot_grid(
 
 all_plots
 
+ggsave(filename = "/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/2_2_grid.pdf", plot = all_plots, width = 12, height = 8)
+
 ```
 

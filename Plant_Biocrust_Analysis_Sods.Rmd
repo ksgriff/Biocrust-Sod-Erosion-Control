@@ -1,0 +1,497 @@
+---
+title: "Plant_Biocrust_Analysis_Sods"
+author: "Keven Griffen"
+date: "`r Sys.Date()`"
+output: github_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## 00.a Data Uploads
+
+```{r, echo=FALSE}
+
+## Raw data file (just frame data, need to recalculate metrics)
+sod_data <- read.csv("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/SRP_Erosion_Ctrl/01_CLEANED_DATA/Sod_Data_Raw.csv")
+```
+    
+## 00.b Load Packages
+
+```{r, include=FALSE}
+
+library(tidyverse)
+library(lme4)
+library(lmerTest)
+library(glmmTMB)
+library(emmeans)
+library(DHARMa)
+library(multcomp)
+library(cowplot)
+
+```
+
+# 01. Analysis Approach 
+
+Main questions are 1) how treatment alone affects plant cover and 2) how total biocrust cover affects plant cover by treatment.
+
+Only measured plant percent cover in March 2024, so Season is not relevant here. 
+
+1. Prep and clean data. Make summarizations and compilation steps clean and replicable. 
+2. Data exploration following Zuur et al. (2008) to assess appropriateness of statistical approach.
+3. Data transformations as necessary
+4. **Analysis**:
+    4a. Linear Mixed models for % plant cover
+        1. Start with linear, gaussian models, increase complexity if needed 
+        2. Random effect for block?
+    4b. Linear regression of LSBC (Late successional biocrust) and total biocrust against Plant Cover.
+        1. Random effect for block?
+        
+# 02. Data Prep and Cleaning 
+
+For my naming convention, the four treatments will be: 
+
+1. Sod (formerly SodSod)
+2. Between_Sod (formerly SodNoSod)
+3. Control (formerly noSodSod)
+4. Between_Control (formerly noSodnoSod)
+
+```{r Data Cleaning & Prep}
+
+#### Assign New Treatment Names ####
+
+## vector of "treated" subplots (either On Sod on On Control)
+
+subplots_between <- c(2,4,6)
+subplot_on <- c(1,3,5,7)
+
+sod_data <- sod_data %>%
+  mutate(Plot_treatment = case_when(Plot_treatment == "sod" ~ "Sod",
+                                    TRUE ~ "Control"))
+
+sod_data <- sod_data %>%
+  mutate(Subplot_Treatment = case_when(Plot_treatment == "Sod" & Subplot_ %in% subplot_on ~ "Sod",
+                                       Plot_treatment == "Sod" & Subplot_ %in% subplots_between ~ "Between_Sod",
+                                       Plot_treatment == "Control" & Subplot_ %in% subplot_on ~ "Control",
+                                       Plot_treatment == "Control" & Subplot_ %in% subplots_between ~ "Between_Control"))
+
+#### Assign Factors ####
+
+str(sod_data)
+
+sod_data <- sod_data %>%
+  mutate(Plot_treatment = factor(Plot_treatment)) %>%
+  mutate(Subplot_Treatment = factor(Subplot_Treatment)) %>%
+  mutate(Plot = factor(Plot)) %>%
+  mutate(plot_subplot = factor(plot_subplot)) %>%
+  mutate(Block = factor(Block))
+
+sod_data$Season <- factor(sod_data$Season)
+levels(sod_data$Season)
+
+sod_data <- sod_data %>%
+  mutate(
+    Season = str_trim(Season),
+    Season = fct_relevel(
+      Season,
+      "December_2023",
+      "March_2024",
+      "October_2024",
+      "March_2025"
+    )
+  )
+
+levels(sod_data$Season)
+
+#### Filter to JUST March 2024 ####
+
+plant_dat <- sod_data %>%
+  filter(Season == "March_2024")
+
+#### Make sure plant cover is numeric ####
+
+plant_dat$Plant_cover <- as.numeric(plant_dat$Plant_cover)
+
+str(plant_dat$Plant_cover)
+```
+
+We also need to calculate values for total habitat (excluding rocks), and therefore obtain a % cover value for both Total BSC (inclusive of light cyanobacteria) and late-successional biocrust cover, LSBC (exclusive of light cyano; includes Dark Cyano, Lichen, and Moss). 
+
+```{r Calculate Percent Cover}
+
+LSBC <- c("Lichen", "moss", "cyano__dark")
+
+allBSC <- c("cyano__light", "Lichen", "moss", "cyano__dark")
+
+not_hab <- c("jute", "gravel", "SS", "MS", "LS")
+
+#### Total Counts (inclusive of 0.5 values) ####
+
+## Total BSC
+plant_dat <- plant_dat %>%
+  mutate(Total_BSC = rowSums(
+      across(c(cyano__light, cyano__dark, moss, Lichen))
+    )
+  )
+
+## LSBC
+
+plant_dat <- plant_dat %>%
+  mutate(Total_LSBC = rowSums(
+      across(c(cyano__dark, moss, Lichen))
+    )
+  )
+
+#### Calculate Percent Biocrust Cover in Biocrust Habitat ####
+
+## NOT habitat
+plant_dat <- plant_dat %>%
+  mutate(not_hab = rowSums(
+      across(all_of(not_hab))
+    )
+  )
+
+## Total Habitat
+plant_dat <- plant_dat %>%
+  mutate(hab = total___points - not_hab)
+
+## Total BSC Cover IN habitat
+
+plant_dat <- plant_dat %>%
+  mutate(total_BSC_cover = (Total_BSC/hab)*100)
+
+## Total LSBC IN habitat
+
+plant_dat <- plant_dat %>%
+  mutate(LSBC_cover = (Total_LSBC/hab)*100)
+
+
+```
+
+Now we will start data exploration using the Zuur et al. (2008) data exploration checklist. This is designed to understand the structure of the data and any potential issues we'll run into in analysis. 
+
+# 03. Sod Data Exploration 
+
+```{r Zuur Checklist for Biocrust Data}
+
+#### 01. Outliers X & Y ####
+
+ggplot(plant_dat, aes(y = LSBC_cover)) +
+  geom_boxplot() ## a few issues here
+
+ggplot(plant_dat, aes(y = total_BSC_cover)) +
+  geom_boxplot() ## not so bad
+
+ggplot(plant_dat, aes(y = Plant_cover)) +
+  geom_boxplot()
+
+#### 02. Homogeneity of Variance ####
+
+## for late-successional 
+
+ggplot(plant_dat, aes(x = Plot_treatment, y = LSBC_cover)) +
+  geom_boxplot() ## unequal variance at the plot level
+
+ggplot(plant_dat, aes(x = Subplot_Treatment, y = LSBC_cover)) +
+  geom_boxplot() ## unequal variance here too
+
+## for total bsc
+
+ggplot(plant_dat, aes(x = Plot_treatment, y = total_BSC_cover)) +
+  geom_boxplot() ## unequal variance at the plot level
+
+ggplot(plant_dat, aes(x = Subplot_Treatment, y = total_BSC_cover)) +
+  geom_boxplot() ## slightly better but persists
+
+## for plant cover
+
+ggplot(plant_dat, aes(x = Plot_treatment, y = Plant_cover)) +
+  geom_boxplot() ## essentially the same
+
+ggplot(plant_dat, aes(x = Subplot_Treatment, y = Plant_cover)) +
+  geom_boxplot() ## also very similar
+
+#### 03. Normality/Distribution ####
+
+## late-successional
+hist(plant_dat$LSBC_cover) ## lots of zeros
+
+qqnorm(plant_dat$LSBC_cover)
+qqline(plant_dat$LSBC_cover, col = "hotpink", lwd = 2) ## not great, but the model residuals are more important
+
+## total BSc=C
+
+hist(plant_dat$total_BSC_cover) ## high on zeroes and on 100s, weirdly
+
+qqnorm(plant_dat$total_BSC_cover)
+qqline(plant_dat$total_BSC_cover, col = "hotpink", lwd = 2) ## still squirrely at the tails
+
+## plant cover
+
+hist(plant_dat$Plant_cover) ## right-skewed
+
+qqnorm(plant_dat$Plant_cover)
+qqline(plant_dat$Plant_cover, col = "darkgreen", lwd = 2) ## weird at the ends
+
+#### 04. Zero Trouble ####
+
+## LS
+
+hist(plant_dat$LSBC_cover, breaks = 100) ## <-- LOTS of zeros
+
+## Total
+
+hist(plant_dat$total_BSC_cover, breaks = 100) ## more 100s than 0's, but could be dealt with using a zero-inflated poisson? Maybe? 
+
+## plants
+
+hist(plant_dat$Plant_cover, breaks = 26) ## not so bad, actually
+
+#### 0.5 Colinearity of Predictors ####
+
+## not really applicable since the "predictors" are essentially just the categorical treatments
+## we do want to include a random effect for Block, probably 
+
+#### 0.6 Relationships X & Y ####
+
+## Plant cover by treatment
+
+ggplot(plant_dat, aes(x = Subplot_Treatment, y = Plant_cover, fill = Subplot_Treatment)) +
+  geom_boxplot()
+
+## plant cover vs lsbc by treatment
+
+ggplot(plant_dat, aes(x = LSBC_cover, y = Plant_cover, color = Subplot_Treatment)) +
+  geom_point() ## nothing too obvious
+
+## plant cover by total biocrust cover and treatment
+
+ggplot(plant_dat, aes(x = total_BSC_cover, y = Plant_cover, color = Subplot_Treatment)) +
+  geom_point()
+
+#### 0.7 Interactions ####
+
+## probably and interaction between biocrust cover and treatment
+
+#### 0.8 Independence ####
+
+## Spatial and temporal dependence can be dealt with by adding random effects for Block/Plot. 
+
+```
+
+First and easier step is plant cover by treatment to see if it differs. 
+
+# 04. LMM for Plant Cover On Sods
+
+```{r Separate on sod and btw sod datasets}
+
+#### Filter Subplots into On-Sod/Control vs. Between-Sod/Control
+
+OnSod_plants <- plant_dat %>%
+  filter(Subplot_ %in% subplot_on)
+
+OnSod_plants <- OnSod_plants %>%
+  mutate(Season = fct_recode(Season, 
+                             "December 2023" = "December_2023",
+                             "March 2024" = "March_2024",
+                             "October 2024" = "October_2024",
+                             "March 2025" = "March_2025")) 
+
+Between_plants <- plant_dat %>%
+  filter(Subplot_ %in% subplots_between)
+
+Between_plants <- Between_plants %>%
+  mutate(Season = fct_recode(Season, 
+                             "December 2023" = "December_2023",
+                             "March 2024" = "March_2024",
+                             "October 2024" = "October_2024",
+                             "March 2025" = "March_2025"))
+
+Between_plants <- Between_plants %>%
+  mutate(Subplot_Treatment = fct_recode(Subplot_Treatment,
+                                        "Control" = "Between_Control",
+                                        "Sod" = "Between_Sod"))
+
+```
+
+Now run the LMM. 
+
+```{r OnSod Plant LMM}
+
+#### Build LM for Total BSC ~ Plot_treatment*Season + (1|Block/Plot) ####
+
+mod1 <- lmer(Plant_cover ~ Plot_treatment+ (1|Block),
+             data = OnSod_plants)
+
+summary(mod1)
+AIC(mod1) ## 192.5464
+
+## post-hoc diagnostics 
+
+# look at residuals vs. fitted
+plot(mod1) ## funnel-shaped residuals maybe?
+
+# assess residual normality
+qqnorm(resid(mod1))
+qqline(resid(mod1), col = "hotpink") ## high variance at highest end
+
+#### Square root transform ####
+
+mod2 <- lmer(sqrt(Plant_cover) ~ Plot_treatment+ (1|Block),
+             data = OnSod_plants)
+
+summary(mod2)
+AIC(mod2) ## 75.6885
+
+## post-hoc
+
+plot(mod2) ## moderately better
+
+qqnorm(resid(mod2))
+qqline(resid(mod2), col = "blue") ## way better
+ 
+```
+
+
+Model two fits significantly better. 
+
+```{r emmeans and tukey tests for OnSod plants}
+
+anova(mod2)
+
+#### estimate marginal means for each treatment ####
+
+emm_trt <- emmeans(mod2, ~ Plot_treatment)
+
+## tukey-adjusted pairwise comparisons
+pairs(emm_trt, adjust = "tukey")
+
+## generate cld for figures
+mod2_cld <- cld(emm_trt, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+mod2_cld$.group <- trimws(mod2_cld$.group)
+```
+
+Plot outcome with letters. 
+
+```{r Plot for onSod LMM}
+
+OS_plant_sum <- OnSod_plants %>%
+  group_by(Plot_treatment) %>%
+  summarise(Mean = mean(Plant_cover), SD = sd(Plant_cover)) %>%
+  mutate(SE = SD/sqrt(20))
+
+OS_plant_sum <- OS_plant_sum %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+OS_plant_sum <- OS_plant_sum %>%
+  left_join(
+    mod2_cld %>% 
+      dplyr::select(Plot_treatment, .group),
+    by = "Plot_treatment"
+  )
+
+#### Plot ####
+
+pub_palette_2 <- c(
+  "Control" = "#ca0020",
+  "Between_Control" = "#f4a582",
+  "Between_Sod" = "#92c5de",
+  "Sod" = "#0571b0"
+)
+
+plants_on <- ggplot() +
+  ylim(-1, 25) +
+  geom_jitter(data = OnSod_plants,
+              aes(x = Plot_treatment, y = Plant_cover, color = Plot_treatment),
+              width = 0.2,
+              alpha = 0.5,
+              height = 0) +
+  geom_point(data = OS_plant_sum,
+           aes(x = Plot_treatment, y = Mean, color = Plot_treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = OS_plant_sum,
+                aes(x = Plot_treatment,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = OS_plant_sum,
+          inherit.aes = FALSE,
+          x = OS_plant_sum$Plot_treatment,
+          y = OS_plant_sum$ymax,
+          label = OS_plant_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = pub_palette_2) +
+  ylab("Plant Cover (%)") +
+  xlab(NULL) +
+  labs(
+    title = "Plant Cover in On-Sod Positions",
+    color = NULL) +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
+  ) 
+
+plants_on
+
+```
+
+# 05. LMM for Plant Cover Between Sod Positions
+
+```{r LMM between sod plants}
+
+#### Build LM for Total BSC ~ Plot_treatment*Season + (1|Block/Plot) ####
+
+btw.mod1 <- lmer(Plant_cover ~ Subplot_Treatment + (1|Block),
+             data = Between_plants)
+
+summary(btw.mod1)
+AIC(btw.mod1) ## 169.8446
+
+## post-hoc diagnostics 
+
+# look at residuals vs. fitted
+plot(btw.mod1) ## funnel-shaped residuals maybe?
+
+# assess residual normality
+qqnorm(resid(btw.mod1))
+qqline(resid(btw.mod1), col = "hotpink") ## tail at high end drifts off
+
+hist(Between_plants$Plant_cover) ## right-skew
+
+#### Try square root transform ####
+
+btw.mod2 <- lmer(sqrt(Plant_cover) ~ Subplot_Treatment + (1|Block),
+             data = Between_plants)
+
+summary(btw.mod2)
+AIC(btw.mod2) ## 74.996
+
+## post-hoc tests
+
+plot(btw.mod2)
+
+qqnorm(resid(btw.mod2))
+qqline(resid(btw.mod2), col = "orange") ## maybe worse? 
+
+```
+
+NEED TO DECIDE WHERE TO GO FROM HERE --ksg 2026.02.19 
+
+
+
+

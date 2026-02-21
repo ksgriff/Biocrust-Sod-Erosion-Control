@@ -291,6 +291,7 @@ LC_mod1.5 <- lmer(lc_cover ~ Treatment*Season + (1|Block),
 summary(LC_mod1.5)
 AIC(LC_mod1.5) ## no difference 
 
+anova(LC_mod1.5)
 #### Drop Interaction of Treatment and Season? ####
 
 LC_mod2 <- lmer(lc_cover ~ Treatment + Season + (1|Block/plot_fixed),
@@ -524,6 +525,12 @@ anova(LSBC.mod3)
 
 ## create object describing what we did in the model 
 LSBC.rg <- ref_grid(LSBC.mod3, tran = "sqrt")
+
+## Emmeans for just Treatments
+
+trt.emm <- emmeans(LSBC.rg, ~Treatment, type = "response")
+
+pairs(trt.emm)
 
 ## calculate estimated marginal means and pairwise comparisons using the ref_grid above
 
@@ -761,6 +768,10 @@ So, the model we can work with here is bamu.mod4, which is a ZIP model (zero-inf
 We should be able to still extract model estimates using emmeans. What I think we want are the expected counts after correcting for Zero-Inflation here. 
 
 ```{r Emmeans for seedling data}
+
+library(car)
+
+Anova(bamu.mod4, type = 3)
 
 emm_trt <- emmeans(bamu.mod4, ~ Treatment, 
                    component = "response",

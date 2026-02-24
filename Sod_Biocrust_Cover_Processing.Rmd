@@ -1565,7 +1565,6 @@ all_plots <- plot_grid(
 
 all_plots
 
-ggsave(filename = "/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/2_2_grid.pdf", plot = all_plots, width = 12, height = 8)
 
 ```
 
@@ -2082,6 +2081,12 @@ cld_ls_bt <- cld(ls.emm_bt, Letters = letters)
 cld_ls_bt$.group <- trimws(cld_ls_bt$.group)
 
 plot_ls_bt <- as.data.frame(cld_ls_bt)
+
+## manually square estimates ##
+
+plot_ls_bt <- plot_ls_bt %>%
+  
+
 ```
 
 Calculate summary stats and plot. 
@@ -2297,9 +2302,6 @@ all_plots <- plot_grid(
 )
 
 all_plots
-
-ggsave(filename = "/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/UPDATED_2_2_grid.pdf", plot = all_plots, width = 12, height = 8)
-
 ```
 
 # 17. Final ANOVA Roundup 

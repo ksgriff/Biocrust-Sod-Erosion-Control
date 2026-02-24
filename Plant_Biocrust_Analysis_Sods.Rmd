@@ -29,6 +29,7 @@ library(emmeans)
 library(DHARMa)
 library(multcomp)
 library(cowplot)
+library(effects)
 
 ```
 
@@ -126,7 +127,7 @@ allBSC <- c("cyano__light", "Lichen", "moss", "cyano__dark")
 
 not_hab <- c("jute", "gravel", "SS", "MS", "LS")
 
-#### Total Counts (inclusive of 0.5 values) ####
+#### Absolute BSC Cover ####
 
 ## Total BSC
 plant_dat <- plant_dat %>%
@@ -135,7 +136,10 @@ plant_dat <- plant_dat %>%
     )
   )
 
-## LSBC
+plant_dat <- plant_dat %>%
+  mutate(total_BSC_cover = (Total_BSC/total___points)*100)
+
+####  Absolute LSBC cover ####
 
 plant_dat <- plant_dat %>%
   mutate(Total_LSBC = rowSums(
@@ -143,29 +147,8 @@ plant_dat <- plant_dat %>%
     )
   )
 
-#### Calculate Percent Biocrust Cover in Biocrust Habitat ####
-
-## NOT habitat
 plant_dat <- plant_dat %>%
-  mutate(not_hab = rowSums(
-      across(all_of(not_hab))
-    )
-  )
-
-## Total Habitat
-plant_dat <- plant_dat %>%
-  mutate(hab = total___points - not_hab)
-
-## Total BSC Cover IN habitat
-
-plant_dat <- plant_dat %>%
-  mutate(total_BSC_cover = (Total_BSC/hab)*100)
-
-## Total LSBC IN habitat
-
-plant_dat <- plant_dat %>%
-  mutate(LSBC_cover = (Total_LSBC/hab)*100)
-
+  mutate(LSBC_cover = (Total_LSBC/total___points)*100)
 
 ```
 
@@ -488,10 +471,523 @@ plot(btw.mod2)
 qqnorm(resid(btw.mod2))
 qqline(resid(btw.mod2), col = "orange") ## maybe worse? 
 
+#### Try asin(sqrt) for plant cover? ####
+
+Between_plants <- Between_plants %>%
+  mutate(plants_prop = Plant_cover/100) %>%
+  mutate(asin_plants = asin(sqrt(plants_prop)))
+
+btw.mod3 <- lmer(asin_plants ~ Subplot_Treatment + (1|Block),
+             data = Between_plants)
+
+summary(btw.mod3)
+
+## post-hoc tests 
+
+plot(btw.mod3) ## still a little clustered but okay
+
+qqnorm(resid(btw.mod3))
+qqline(resid(btw.mod3), col = "purple")
+
 ```
 
-NEED TO DECIDE WHERE TO GO FROM HERE --ksg 2026.02.19 
+Of these three, the untransformed data produce the best fit. Proceed with that model. 
+
+```{r emmeans and tukey tests for BetweenSod plants}
+
+anova(btw.mod1)
+
+#### estimate marginal means for each treatment ####
+
+btw.1.emm_trt <- emmeans(btw.mod1, ~ Subplot_Treatment)
+
+## tukey-adjusted pairwise comparisons
+pairs(btw.1.emm_trt, adjust = "tukey")
+
+## generate cld for figures
+btw.1_cld <- cld(btw.1.emm_trt, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+btw.1_cld$.group <- trimws(btw.1_cld$.group)
+```
+
+Now plot the data. 
+
+```{r Plot for onSod LMM}
+
+btw_plant_sum <- Between_plants %>%
+  group_by(Subplot_Treatment) %>%
+  summarise(Mean = mean(Plant_cover), SD = sd(Plant_cover)) %>%
+  mutate(SE = SD/sqrt(20))
+
+btw_plant_sum <- btw_plant_sum %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+btw_plant_sum <- btw_plant_sum %>%
+  left_join(
+    btw.1_cld %>% 
+      dplyr::select(Subplot_Treatment, .group),
+    by = "Subplot_Treatment"
+  )
+
+#### Plot ####
+
+pub_palette_1 <- c(
+  "Control" = "#a6611a",
+  "Between_Control" = "#dfc27d",
+  "Between_Sod" = "#80cdc1",
+  "Sod" = "#018571"
+)
+
+plants_btw <- ggplot() +
+  ylim(-1, 25) +
+  geom_jitter(data = Between_plants,
+              aes(x = Subplot_Treatment, y = Plant_cover, color = Subplot_Treatment),
+              width = 0.2,
+              alpha = 0.5,
+              height = 0) +
+  geom_point(data = btw_plant_sum,
+           aes(x = Subplot_Treatment, y = Mean, color = Subplot_Treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = btw_plant_sum,
+                aes(x = Subplot_Treatment,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = btw_plant_sum,
+          inherit.aes = FALSE,
+          x = btw_plant_sum$Subplot_Treatment,
+          y = btw_plant_sum$ymax,
+          label = btw_plant_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Season, ncol = 4) +
+  scale_color_manual(values = pub_palette_1) +
+  ylab("Plant Cover (%)") +
+  xlab(NULL) +
+  labs(
+    title = "Plant Cover in Between-Sod Positions",
+    color = NULL) +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
+  ) 
+
+plants_btw
+
+```
+
+So, plant cover does not vary by treatment. 
+
+# 06. Plant cover in response to total bsc cover OnSod?
+
+So, now we want to see whether % plant cover changes in response to % total BSC cover BY TREATMENT, with a random effect for Block. 
+
+```{r OnSod Total BSC reg}
+
+#### Start with Raw Data ####
+
+reg1 <- lmer(Plant_cover ~ total_BSC_cover*Plot_treatment + (1|Block),
+             data = OnSod_plants)
+
+summary(reg1)
+
+## post-hoc tests 
+
+plot(reg1) ## funnel-shaped variance
+
+qqnorm(resid(reg1))
+qqline(resid(reg1), col = "blue") ## a few high values at high tail
+
+```
+
+I actually think that this looks fairly good. What we want to do now is to plot the predicted values and fitted line for each treatment. 
+
+```{r predict values and plot total bsc for OnSod}
+
+reg1.preds <- expand.grid(
+  total_BSC_cover = seq(min(OnSod_plants$total_BSC_cover, na.rm = TRUE),
+               max(OnSod_plants$total_BSC_cover, na.rm = TRUE),
+               length.out = 200),
+  Plot_treatment = levels(OnSod_plants$Plot_treatment)
+)
+
+reg1.preds$fit <- predict(reg1, newdata = reg1.preds, re.form = NA) ## re.form = NA suppresses individual block estimation
+
+reg1.preds <- as.data.frame(reg1.preds)
+
+#### calculate CIs ####
+
+X <- model.matrix(~ total_BSC_cover * Plot_treatment, reg1.preds)
+beta <- fixef(reg1)
+V <- vcov(reg1)
+
+reg1.preds$se <- sqrt(diag(X %*% V %*% t(X)))
+
+reg1.preds$lwr <- reg1.preds$fit - 1.96 * reg1.preds$se
+reg1.preds$upr <- reg1.preds$fit + 1.96 * reg1.preds$se
+
+#### plot ####
+
+reg_total_on <- ggplot(OnSod_plants,
+       aes(x = total_BSC_cover, y = Plant_cover)) +
+  ylim(-1, 25) +
+  geom_point(color = "black") +
+  geom_ribbon(data = reg1.preds,
+              aes(x = total_BSC_cover, ymin = lwr, ymax = upr,
+                  fill = Plot_treatment, group = Plot_treatment),
+              inherit.aes = FALSE,
+              alpha = 0.25,
+              colour = NA) +
+  geom_line(data = reg1.preds,
+            aes(x = total_BSC_cover, y = fit, group = Plot_treatment,
+                colour = Plot_treatment),
+            inherit.aes = FALSE,
+            linewidth = .5) +
+  ylab("Plant Cover (%)") +
+  xlab("Total Biocrust Cover (%)") +
+  scale_color_manual(values = pub_palette_2) +
+  scale_fill_manual(values = pub_palette_2) +
+  facet_wrap(~ Plot_treatment) +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
+    axis.title.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    legend.position = "none"
+  ) 
+
+reg_total_on
+```
+
+Okay, now we repeat the process with between-sod total BSC
+
+# 07. Reg for total bsc between plots
+
+```{r BetweenSod Total BSC reg}
+
+#### Start with Raw Data ####
+
+btw.reg1 <- lmer(Plant_cover ~ total_BSC_cover*Plot_treatment + (1|Block),
+             data = Between_plants)
+
+summary(btw.reg1)
+
+## post-hoc tests 
+
+plot(btw.reg1) ## looks okay
+
+qqnorm(resid(btw.reg1))
+qqline(resid(btw.reg1), col = "blue") ## fit at upper end is poor
+
+#### square root transform response? ####
+
+btw.reg2 <- lmer(sqrt(Plant_cover) ~ total_BSC_cover*Plot_treatment + (1|Block),
+             data = Between_plants)
+
+summary(btw.reg2)
+
+## post-hocs 
+
+plot(btw.reg2) ## much better
+
+qqnorm(resid(btw.reg2))
+qqline(resid(btw.reg2), col = "purple") ## same issue at top end and now bottom is off
+
+#### sqrt bsc cover too? ####
+
+btw.reg3 <- lmer(sqrt(Plant_cover) ~ sqrt(total_BSC_cover)*Plot_treatment + (1|Block),
+             data = Between_plants)
+
+summary(btw.reg3)
+
+## post-hocs 
+
+plot(btw.reg3) ## much better
+
+qqnorm(resid(btw.reg3))
+qqline(resid(btw.reg3), col = "hotpink") ## worse
+
+```
+
+For now keep to untransformed data? Fit is not awful. 
+
+```{r predict values and plot total bsc for Betweens}
+
+btw1.preds <- expand.grid(
+  total_BSC_cover = seq(min(Between_plants$total_BSC_cover, na.rm = TRUE),
+               max(Between_plants$total_BSC_cover, na.rm = TRUE),
+               length.out = 200),
+  Plot_treatment = levels(Between_plants$Plot_treatment)
+)
+
+btw1.preds$fit <- predict(btw.reg1, newdata = btw1.preds, re.form = NA) ## re.form = NA suppresses individual block estimation
+
+btw1.preds <- as.data.frame(btw1.preds)
+
+#### calculate CIs ####
+
+X <- model.matrix(~ total_BSC_cover * Plot_treatment, btw1.preds)
+beta <- fixef(btw.reg1)
+V <- vcov(btw.reg1)
+
+btw1.preds$se <- sqrt(diag(X %*% V %*% t(X)))
+
+btw1.preds$lwr <- btw1.preds$fit - 1.96 * btw1.preds$se
+btw1.preds$upr <- btw1.preds$fit + 1.96 * btw1.preds$se
+
+#### plot ####
+
+reg_total_btw <- ggplot(Between_plants, aes(x = total_BSC_cover, y = Plant_cover)) +
+  ylim(-1, 25) +
+  geom_point(color = "black") +
+  geom_ribbon(data = btw1.preds,
+              aes(x = total_BSC_cover, ymin = lwr, ymax = upr,
+                  fill = Plot_treatment, group = Plot_treatment),
+              inherit.aes = FALSE,
+              alpha = 0.25,
+              colour = NA) +
+  geom_line(data = btw1.preds,
+            aes(x = total_BSC_cover, y = fit, group = Plot_treatment,
+                colour = Plot_treatment),
+            inherit.aes = FALSE,
+            linewidth = 0.5) +
+  ylab("Plant Cover (%)") +
+  xlab("Total Biocrust Cover (%)") +
+  scale_color_manual(values = pub_palette_1) +
+  scale_fill_manual(values = pub_palette_1) +
+  facet_wrap(~ Plot_treatment) +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
+    axis.title.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    legend.position = "none"
+  ) 
+
+reg_total_btw
+
+```
+
+Now we can look at late-successional biocrust cover. 
+
+# 08. Plant/LSBC relationship OnSods
 
 
+```{r OnSod LSBC reg}
+
+#### Start with Raw Data ####
+
+ls1 <- lmer(Plant_cover ~ LSBC_cover*Plot_treatment + (1|Block),
+             data = OnSod_plants)
+
+summary(ls1)
+
+## post-hoc tests 
+
+plot(ls1) ## slight funnel shape here, too
+
+qqnorm(resid(ls1))
+qqline(resid(ls1), col = "blue") ## a few high values at high tail
+
+```
+
+I'm gonna say that's good enough based on previous acceptable models.
+
+```{r predict values and plot lsbc for OnSod}
+
+ls1.preds <- expand.grid(
+  LSBC_cover = seq(min(OnSod_plants$LSBC_cover, na.rm = TRUE),
+               max(OnSod_plants$LSBC_cover, na.rm = TRUE),
+               length.out = 200),
+  Plot_treatment = levels(OnSod_plants$Plot_treatment)
+)
+
+ls1.preds$fit <- predict(ls1, newdata = ls1.preds, re.form = NA) ## re.form = NA suppresses individual block estimation
+
+ls1.preds <- as.data.frame(ls1.preds)
+
+#### calculate CIs ####
+
+X <- model.matrix(~ LSBC_cover * Plot_treatment, ls1.preds)
+beta <- fixef(ls1)
+V <- vcov(ls1)
+
+ls1.preds$se <- sqrt(diag(X %*% V %*% t(X)))
+
+ls1.preds$lwr <- ls1.preds$fit - 1.96 * ls1.preds$se
+ls1.preds$upr <- ls1.preds$fit + 1.96 * ls1.preds$se
+
+#### plot ####
+
+reg_ls_on <- ggplot(OnSod_plants,
+       aes(x = LSBC_cover, y = Plant_cover)) +
+  ylim(-1,25) +
+  geom_point(color = "black") +
+  geom_ribbon(data = ls1.preds,
+              aes(x = LSBC_cover, ymin = lwr, ymax = upr,
+                  fill = Plot_treatment, group = Plot_treatment),
+              inherit.aes = FALSE,
+              alpha = 0.25,
+              colour = NA) +
+  geom_line(data = ls1.preds,
+            aes(x = LSBC_cover, y = fit, group = Plot_treatment,
+                colour = Plot_treatment),
+            inherit.aes = FALSE,
+            linewidth = 0.5) +
+  ylab("Plant Cover (%)") +
+  xlab("Late-Successional Biocrust Cover (%)") +
+  scale_color_manual(values = pub_palette_2) +
+  scale_fill_manual(values = pub_palette_2) +
+  facet_wrap(~ Plot_treatment) +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
+    axis.title.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    legend.position = "none"
+  ) 
+
+reg_ls_on
+
+```
+
+Last one is late-successional cover vs. plants between sods. 
+
+# 09. Late-Successional Biocrust Cover vs. Plants Between Sods
+
+```{r reg for LSBC between}
+
+#### Start with Raw Data ####
+
+ls.btw.1 <- lmer(Plant_cover ~ LSBC_cover*Plot_treatment + (1|Block),
+             data = Between_plants)
+
+summary(ls.btw.1)
+
+## post-hoc tests 
+
+plot(ls.btw.1) ## looks okay
+
+qqnorm(resid(ls.btw.1))
+qqline(resid(ls.btw.1), col = "blue") ## fit is decent (a few outliers)
 
 
+#### run anova ####
+
+anova(ls.btw.1)
+```
+
+Plot and get predicted values. 
+
+```{r predict values and plot LSBC for Betweens}
+
+ls.btw.preds <- expand.grid(
+  LSBC_cover = seq(min(Between_plants$LSBC_cover, na.rm = TRUE),
+               max(Between_plants$LSBC_cover, na.rm = TRUE),
+               length.out = 200),
+  Plot_treatment = levels(Between_plants$Plot_treatment)
+)
+
+ls.btw.preds$fit <- predict(ls.btw.1, newdata = ls.btw.preds, re.form = NA) ## re.form = NA suppresses individual block estimation
+
+ls.btw.preds <- as.data.frame(ls.btw.preds)
+
+#### calculate CIs ####
+
+X <- model.matrix(~ LSBC_cover * Plot_treatment, ls.btw.preds)
+beta <- fixef(ls.btw.1)
+V <- vcov(ls.btw.1)
+
+ls.btw.preds$se <- sqrt(diag(X %*% V %*% t(X)))
+
+ls.btw.preds$lwr <- ls.btw.preds$fit - 1.96 * ls.btw.preds$se
+ls.btw.preds$upr <- ls.btw.preds$fit + 1.96 * ls.btw.preds$se
+
+#### plot ####
+
+reg_ls_btw <- ggplot(Between_plants,
+       aes(x = LSBC_cover, y = Plant_cover)) +
+  ylim(-1,25) +
+  geom_point(color = "black") +
+  geom_ribbon(data = ls.btw.preds,
+              aes(x = LSBC_cover, ymin = lwr, ymax = upr,
+                  fill = Plot_treatment, group = Plot_treatment),
+              inherit.aes = FALSE,
+              alpha = 0.25,
+              colour = NA) +
+  geom_line(data = ls.btw.preds,
+            aes(x = LSBC_cover, y = fit, group = Plot_treatment,
+                colour = Plot_treatment),
+            inherit.aes = FALSE,
+            linewidth = 0.5) +
+  ylab("Plant Cover (%)") +
+  xlab("Late-Successional Biocrust Cover (%)") +
+  scale_color_manual(values = pub_palette_1) +
+  scale_fill_manual(values = pub_palette_1) +
+  facet_wrap(~ Plot_treatment) +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
+    axis.title.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    legend.position = "none"
+  ) 
+
+reg_ls_btw
+```
+
+# 10. Stitch Plants-On and Plants-Between Plots
+
+```{r Plants TRT graph}
+
+plants_trt <- plot_grid(
+  plants_on,
+  plants_btw,
+  labels = c("A", "B"),
+  ncol = 1,
+  align = "hv"
+)
+
+plants_trt
+
+```
+
+# 11. Stitch plant/crust plots together
+
+```{r Plants BSC graphs}
+
+plants_bsc_all <- plot_grid(
+  reg_ls_on,
+  reg_ls_btw,
+  reg_total_on,
+  reg_total_btw,
+  labels = c("A", "B", "C", "D"),
+  ncol = 2,
+  align = "hv"
+)
+
+plants_bsc_all
+```

@@ -1,7 +1,7 @@
 Sod_Biocrust_Cover_Processing
 ================
 Keven Griffen
-2026-02-20
+2026-02-25
 
 ## 00.a Data Uploads
 
@@ -3595,10 +3595,6 @@ all_plots
 
 ![](Sod_Biocrust_Cover_Processing_files/figure-gfm/Final%20cowplot%202x2-1.png)<!-- -->
 
-``` r
-ggsave(filename = "/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/2_2_grid.pdf", plot = all_plots, width = 12, height = 8)
-```
-
 # 10. Final Data Checks – Why is cover so high on sods in Spring 2025?
 
 Just want to check whether there’s a significant difference in any one
@@ -5428,10 +5424,6 @@ all_plots
 ```
 
 ![](Sod_Biocrust_Cover_Processing_files/figure-gfm/UPDATED%20cowplot%202x2-1.png)<!-- -->
-
-``` r
-ggsave(filename = "/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/UPDATED_2_2_grid.pdf", plot = all_plots, width = 12, height = 8)
-```
 
 # 17. Final ANOVA Roundup
 

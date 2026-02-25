@@ -2082,11 +2082,6 @@ cld_ls_bt$.group <- trimws(cld_ls_bt$.group)
 
 plot_ls_bt <- as.data.frame(cld_ls_bt)
 
-## manually square estimates ##
-
-plot_ls_bt <- plot_ls_bt %>%
-  
-
 ```
 
 Calculate summary stats and plot. 

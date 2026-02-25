@@ -71,9 +71,9 @@ data <- data %>%
 #### Calculate percent covers ####
 
 data <- data %>%
-  mutate(total_bsc_cover = (total_BSC/total.hab)*100) %>%
-  mutate(lsbc_cover = (LSBC/total.hab)*100) %>%
-  mutate(lc_cover = (light.cyano/total.hab)*100)
+  mutate(total_bsc_cover = (total_BSC/total.points)*100) %>%
+  mutate(lsbc_cover = (LSBC/total.points)*100) %>%
+  mutate(lc_cover = (light.cyano/total.points)*100) 
 
 #### Check data structure, convert factors where needed ####
 
@@ -114,7 +114,7 @@ str(data)
 
 data <- data %>%
   mutate(Treatment = as.character(Treatment),
-         Treatment = recode(Treatment, "pellet" = "capsule"),
+         Treatment = dplyr::recode(Treatment, "pellet" = "capsule"),
          Treatment = factor(Treatment),
          Treatment = fct_relevel(Treatment, "broadcast", "capsule", "control")) ## purely for plot aesthetics later
 
@@ -281,7 +281,7 @@ AIC(LC_mod1)
 plot(LC_mod1) ## a little weird but look okay
 
 qqnorm(resid(LC_mod1))
-qqline(resid(LC_mod1), col = "hotpink") ## fit is actually great
+qqline(resid(LC_mod1), col = "hotpink") ## fit is okay
 
 #### Compare without Plot as fixed effect ####
 
@@ -319,11 +319,11 @@ AIC(LC_mod3)
 plot(LC_mod3) ## a little weird but look okay
 
 qqnorm(resid(LC_mod3))
-qqline(resid(LC_mod3), col = "hotpink") ## I think the fit here is worse than in the un-transformed model
+qqline(resid(LC_mod3), col = "hotpink") ## Fit here is better 
 
 ```
 
-In Helen's analysis, Asin fit better --> I'm not seeing that, and it also alters the significance of treatment variables. 
+Asin fits better. 
 
 ```{r Audit differences between my data and Helens}
 
@@ -343,36 +343,67 @@ data %>%
 
 There are a few places where there were errors in the pre-calculated "total cover" columns in excel that have been rectified in my script. Keep going with the columns calculated in-script (errors corrected). 
 
-***LC_mod1 is thus the best fitting model***
+***LC_mod3 is thus the best fitting model***
 
-Get estimated marginal means and differences between treatments for LC_mod1.
+Get estimated marginal means and differences between treatments for LC_mod3.
 
 ```{r Post-Hoc Analyses for LC}
 
-anova(LC_mod1)
+anova(LC_mod3)
 
-#### estimate marginal means for each Season ####
+#### Model-scale estimates ####
 
-emm_season <- emmeans(LC_mod1, ~ Season)
+## treatment only 
 
-## Tukey-adjusted pairwise comparisons
+trt.emm.tran <- emmeans(LC_mod3, ~Treatment)
 
-pairs(emm_season, adjust = "tukey")
+pairs(trt.emm.tran, type = "tukey")
 
-cld(emm_season, Letters = letters)
+## season-only 
 
-#### estimate marginal means for treatment*season interaction ####
+trt.szn.tran <- emmeans(LC_mod3, ~Season)
 
-emm_combo <- emmeans(LC_mod1, ~ Treatment * Season)
+pairs(trt.szn.tran, type = "tukey")
 
-## tukey-adjusted pairwise comparisons
-pairs(emm_combo, adjust = "tukey")
+## all 
 
-## generate cld for figures
-LC.mod1_cld <- cld(emm_combo, Letters = letters)
+emm_combo.tran <- emmeans(LC_mod3, ~ Treatment*Season)
+
+#### Backtransformed estimates ####
+
+## create object describing what we did in the model 
+LC.rg <- ref_grid(LC_mod3, tran = "asin.sqrt")
+
+## Backtransformed Emmeans for just Treatments
+
+trt.emm <- emmeans(LC.rg, ~Treatment, type = "response") 
+
+regrid(trt.emm, type = "response") ## back-transform using regrid
+
+pairs(regrid(trt.emm, type = "response")) ## get back-transformed pairs; multiply by 100 for percentages
+
+## emmeans for just season 
+
+szn.emm <- emmeans(LC.rg, ~Season, type = "response")
+
+regrid(szn.emm, type = "response")
+
+pairs(regrid(szn.emm, type = "response"))
+
+## calculate estimated marginal means and pairwise comparisons using the ref_grid above
+
+LSBC.mod3_emm <- emmeans(LSBC.rg, ~ Treatment*Season, type = "response")
+
+regrid(LSBC.mod3_emm, type = "response")
+
+pairs(regrid(LSBC.mod3_emm, type = "response"))
+
+#### generate cld for figures #### 
+
+LC.mod3_cld <- cld(emm_combo.tran, Letters = letters)
 
 # cleanup by removing the spaces in front of letters
-LC.mod1_cld$.group <- trimws(LC.mod1_cld$.group)
+LC.mod3_cld$.group <- trimws(LC.mod3_cld$.group)
 ```
 
 # 05.b Plot Raw Data w cld letters imported
@@ -392,7 +423,7 @@ lc_sum <- lc_sum %>%
 
 lc_sum <- lc_sum %>%
   left_join(
-    LC.mod1_cld %>% 
+    LC.mod3_cld %>% 
       dplyr::select(Treatment, Season, .group),
     by = c("Treatment", "Season")
   )
@@ -478,7 +509,7 @@ summary(LSBC.mod1)
 
 ## post-hoc tests
 
-plot(LSBC.mod1)
+plot(LSBC.mod1) ## weird
 
 qqnorm(resid(LSBC.mod1))
 qqline(resid(LSBC.mod1), col = "purple") ## not too bad --> minimal issues at upper tails
@@ -495,7 +526,7 @@ summary(LSBC.mod2)
 plot(LSBC.mod2)
 
 qqnorm(resid(LSBC.mod2))
-qqline(resid(LSBC.mod2), col = "pink") ## fit is definitely better
+qqline(resid(LSBC.mod2), col = "pink") ## fit is slightly better
 
   ## interesting that some of the effects have changed? 
 
@@ -513,30 +544,65 @@ anova(LSBC.mod3)
 plot(LSBC.mod3)
 
 qqnorm(resid(LSBC.mod3))
-qqline(resid(LSBC.mod3), col = "pink")
+qqline(resid(LSBC.mod3), col = "pink") ## fit is better 
 
 ```
 
-Seems like sqrt is a better fitting model. Want to get back-transformed model estimates for that; Helen used just Block as random effect. 
+Seems like sqrt is a better fitting model. Want to get back-transformed model estimates for that; Helen used just Block as random effect. Proceed with mod 3
 
 ```{r Post-Hoc analyses for LSBC cover}
 
 anova(LSBC.mod3)
 
+#### Model-scale estimates ####
+
+## treatment only 
+
+emm_trt <- emmeans(LSBC.mod3, ~Treatment)
+
+pairs(emm_trt, type = "tukey")
+
+## season only 
+
+emm_szn <- emmeans(LSBC.mod3, ~Season)
+
+pairs(emm_szn, type = "tukey")
+
+## all 
+
+emm_combo <- emmeans(LSBC.mod3, ~Treatment*Season)
+
+pairs(emm_combo)
+
+#### Back-transformed estimates ####
+
 ## create object describing what we did in the model 
+
 LSBC.rg <- ref_grid(LSBC.mod3, tran = "sqrt")
 
-## Emmeans for just Treatments
+## Backtransformed Emmeans for just Treatments
 
-trt.emm <- emmeans(LSBC.rg, ~Treatment, type = "response")
+trt.emm <- emmeans(LSBC.rg, ~Treatment, type = "response") 
 
-pairs(trt.emm)
+regrid(trt.emm, type = "response") ## back-transform using regrid
+
+pairs(regrid(trt.emm, type = "response")) ## get back-transformed pairs 
+
+## emmeans for just season 
+
+szn.emm <- emmeans(LSBC.rg, ~Season, type = "response")
+
+regrid(szn.emm, type = "response")
+
+pairs(regrid(szn.emm, type = "response"))
 
 ## calculate estimated marginal means and pairwise comparisons using the ref_grid above
 
 LSBC.mod3_emm <- emmeans(LSBC.rg, ~ Treatment*Season, type = "response")
 
-pairs(LSBC.mod3_emm, type = "tukey")
+regrid(LSBC.mod3_emm, type = "response")
+
+pairs(regrid(LSBC.mod3_emm, type = "response"))
 
 ## Get back-transformed estimates and cld
 
@@ -718,7 +784,9 @@ summary(bamu.mod2) ## finally get a convergence warning here; ZIP induces extra 
 
 Based on research on CrossValidated and vignettes from Ben Bolker (glmmTMB dev), the issue here is probably that there are multiple combinations of treatment and Season where BAMUseedlings is **always zero**
 
-One thing we could consider is to just test the Spring 2024 condition, where we at least know that there are real counts to deal with. That shows us how effective the treatments were compared to one another in the single timepoint where we have any data. 
+One thing we could consider is to just test the Spring 2024 condition, where we at least know that there are real counts to deal with. That shows us how effective the treatments were compared to one another in the single timepoint where we have any data.
+
+***NOTE TO SELF: ACTUALLY ONLY COLELCTED DATA IN SPRING 2024***
 
 ```{r Examine Spring 2024 Only}
 

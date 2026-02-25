@@ -302,7 +302,7 @@ Now run the LMM.
 
 ```{r OnSod Plant LMM}
 
-#### Build LM for Total BSC ~ Plot_treatment*Season + (1|Block/Plot) ####
+#### Build LM for Plants ~ Plot_treatment+ (1|Block) ####
 
 mod1 <- lmer(Plant_cover ~ Plot_treatment+ (1|Block),
              data = OnSod_plants)
@@ -513,7 +513,7 @@ btw.1_cld$.group <- trimws(btw.1_cld$.group)
 
 Now plot the data. 
 
-```{r Plot for onSod LMM}
+```{r Plot Between Sod LMM}
 
 btw_plant_sum <- Between_plants %>%
   group_by(Subplot_Treatment) %>%
@@ -613,11 +613,15 @@ qqline(resid(reg1), col = "blue") ## a few high values at high tail
 
 I actually think that this looks fairly good. What we want to do now is to plot the predicted values and fitted line for each treatment. 
 
+***NO significant differences or correlations***
+
 ```{r predict values and plot total bsc for OnSod}
 
+set.seed(1995)
+
 reg1.preds <- expand.grid(
-  total_BSC_cover = seq(min(OnSod_plants$total_BSC_cover, na.rm = TRUE),
-               max(OnSod_plants$total_BSC_cover, na.rm = TRUE),
+  total_BSC_cover = seq(min(OnSod_plants$total_BSC_cover, na.rm = TRUE), ## generates 200 observations between min 
+               max(OnSod_plants$total_BSC_cover, na.rm = TRUE), ## max of total_BSC_cover for each treatment level
                length.out = 200),
   Plot_treatment = levels(OnSod_plants$Plot_treatment)
 )
@@ -626,30 +630,44 @@ reg1.preds$fit <- predict(reg1, newdata = reg1.preds, re.form = NA) ## re.form =
 
 reg1.preds <- as.data.frame(reg1.preds)
 
-#### calculate CIs ####
+#### calculate CIs (using boot.mer method from Sonderegger textbook) ####
 
-X <- model.matrix(~ total_BSC_cover * Plot_treatment, reg1.preds)
-beta <- fixef(reg1)
-V <- vcov(reg1)
+  ## still use reg1.preds dataset generated above 
 
-reg1.preds$se <- sqrt(diag(X %*% V %*% t(X)))
+## function to generate the new predicted dataset
 
-reg1.preds$lwr <- reg1.preds$fit - 1.96 * reg1.preds$se
-reg1.preds$upr <- reg1.preds$fit + 1.96 * reg1.preds$se
+reg1.myStats <- function(reg1.star){
+  out <- predict( reg1.star, newdata=reg1.preds, re.form=~0 )
+  return(out)
+}
+
+## bootstrap the dataset
+
+reg1.boot <- lme4::bootMer(reg1, FUN=reg1.myStats, nsim = 1000 )
+
+## get CI from bootstrapped object 
+
+reg1.CI <- confint( reg1.boot,  level=0.95, ci='bca') 
+colnames(reg1.CI) <- c('ci.lwr','ci.upr') 
+reg1.ConfData <- cbind(reg1.preds, reg1.CI)
 
 #### plot ####
 
 reg_total_on <- ggplot(OnSod_plants,
        aes(x = total_BSC_cover, y = Plant_cover)) +
-  ylim(-1, 25) +
+  ylim(0, 25) +
+  # xlim(-1,100) +
   geom_point(color = "black") +
-  geom_ribbon(data = reg1.preds,
-              aes(x = total_BSC_cover, ymin = lwr, ymax = upr,
-                  fill = Plot_treatment, group = Plot_treatment),
-              inherit.aes = FALSE,
-              alpha = 0.25,
-              colour = NA) +
-  geom_line(data = reg1.preds,
+  geom_ribbon(data = reg1.ConfData,
+            aes(x = total_BSC_cover,
+                ymin = pmax(ci.lwr, 0),   # <- truncate at 0
+                ymax = ci.upr,
+                fill = Plot_treatment,
+                group = Plot_treatment),
+            inherit.aes = FALSE,
+            alpha = 0.25,
+            colour = NA) +
+  geom_line(data = reg1.ConfData,
             aes(x = total_BSC_cover, y = fit, group = Plot_treatment,
                 colour = Plot_treatment),
             inherit.aes = FALSE,
@@ -723,7 +741,10 @@ qqline(resid(btw.reg3), col = "hotpink") ## worse
 
 ```
 
-For now keep to untransformed data? Fit is not awful. 
+For now keep to untransformed data? Fit is not awful. Proceed with btw1. 
+
+***Treatment (Sod) and Total_BSC_cover $x$ Sod are significant at p < 0.1***
+
 
 ```{r predict values and plot total bsc for Betweens}
 
@@ -738,29 +759,43 @@ btw1.preds$fit <- predict(btw.reg1, newdata = btw1.preds, re.form = NA) ## re.fo
 
 btw1.preds <- as.data.frame(btw1.preds)
 
-#### calculate CIs ####
+#### calculate CIs (using boot.mer method from Sonderegger textbook) ####
 
-X <- model.matrix(~ total_BSC_cover * Plot_treatment, btw1.preds)
-beta <- fixef(btw.reg1)
-V <- vcov(btw.reg1)
+  ## still use btw1.preds dataset generated above 
 
-btw1.preds$se <- sqrt(diag(X %*% V %*% t(X)))
+## function to generate the new predicted dataset
 
-btw1.preds$lwr <- btw1.preds$fit - 1.96 * btw1.preds$se
-btw1.preds$upr <- btw1.preds$fit + 1.96 * btw1.preds$se
+btw1.myStats <- function(btw1.star){
+  out <- predict( btw1.star, newdata=btw1.preds, re.form=~0 )
+  return(out)
+}
+
+## bootstrap the dataset
+
+btw1.boot <- lme4::bootMer(btw.reg1, FUN=btw1.myStats, nsim = 1000 )
+
+## get CI from bootstrapped object 
+
+btw1.CI <- confint( btw1.boot,  level=0.95, ci='bca') 
+colnames(btw1.CI) <- c('ci.lwr','ci.upr') 
+btw1.ConfData <- cbind(btw1.preds, btw1.CI)
 
 #### plot ####
 
 reg_total_btw <- ggplot(Between_plants, aes(x = total_BSC_cover, y = Plant_cover)) +
-  ylim(-1, 25) +
+  ylim(0, 25) +
+  # xlim(-1,100) +
   geom_point(color = "black") +
-  geom_ribbon(data = btw1.preds,
-              aes(x = total_BSC_cover, ymin = lwr, ymax = upr,
-                  fill = Plot_treatment, group = Plot_treatment),
-              inherit.aes = FALSE,
-              alpha = 0.25,
-              colour = NA) +
-  geom_line(data = btw1.preds,
+  geom_ribbon(data = btw1.ConfData,
+            aes(x = total_BSC_cover,
+                ymin = pmax(ci.lwr, 0),   # <- truncate at 0
+                ymax = ci.upr,
+                fill = Plot_treatment,
+                group = Plot_treatment),
+            inherit.aes = FALSE,
+            alpha = 0.25,
+            colour = NA) +
+  geom_line(data = btw1.ConfData,
             aes(x = total_BSC_cover, y = fit, group = Plot_treatment,
                 colour = Plot_treatment),
             inherit.aes = FALSE,
@@ -823,30 +858,44 @@ ls1.preds$fit <- predict(ls1, newdata = ls1.preds, re.form = NA) ## re.form = NA
 
 ls1.preds <- as.data.frame(ls1.preds)
 
-#### calculate CIs ####
+#### calculate CIs (using boot.mer method from Sonderegger textbook) ####
 
-X <- model.matrix(~ LSBC_cover * Plot_treatment, ls1.preds)
-beta <- fixef(ls1)
-V <- vcov(ls1)
+  ## still use btw1.preds dataset generated above 
 
-ls1.preds$se <- sqrt(diag(X %*% V %*% t(X)))
+## function to generate the new predicted dataset
 
-ls1.preds$lwr <- ls1.preds$fit - 1.96 * ls1.preds$se
-ls1.preds$upr <- ls1.preds$fit + 1.96 * ls1.preds$se
+ls1.myStats <- function(ls1.star){
+  out <- predict( ls1.star, newdata=ls1.preds, re.form=~0 )
+  return(out)
+}
+
+## bootstrap the dataset
+
+ls1.boot <- lme4::bootMer(ls1, FUN=ls1.myStats, nsim = 1000 )
+
+## get CI from bootstrapped object 
+
+ls1.CI <- confint( ls1.boot,  level=0.95, ci='bca') 
+colnames(ls1.CI) <- c('ci.lwr','ci.upr') 
+ls1.ConfData <- cbind(ls1.preds, ls1.CI)
 
 #### plot ####
 
 reg_ls_on <- ggplot(OnSod_plants,
        aes(x = LSBC_cover, y = Plant_cover)) +
-  ylim(-1,25) +
+  ylim(0,25) +
+  #  xlim(-1,100) +
   geom_point(color = "black") +
-  geom_ribbon(data = ls1.preds,
-              aes(x = LSBC_cover, ymin = lwr, ymax = upr,
-                  fill = Plot_treatment, group = Plot_treatment),
-              inherit.aes = FALSE,
-              alpha = 0.25,
-              colour = NA) +
-  geom_line(data = ls1.preds,
+  geom_ribbon(data = ls1.ConfData,
+            aes(x = LSBC_cover,
+                ymin = pmax(ci.lwr, 0),   # <- truncate at 0
+                ymax = ci.upr,
+                fill = Plot_treatment,
+                group = Plot_treatment),
+            inherit.aes = FALSE,
+            alpha = 0.25,
+            colour = NA) +
+  geom_line(data = ls1.ConfData,
             aes(x = LSBC_cover, y = fit, group = Plot_treatment,
                 colour = Plot_treatment),
             inherit.aes = FALSE,
@@ -895,6 +944,12 @@ qqline(resid(ls.btw.1), col = "blue") ## fit is decent (a few outliers)
 #### run anova ####
 
 anova(ls.btw.1)
+
+#### get r-squared ####
+
+library(performance)
+
+r2(ls.btw.1)
 ```
 
 Plot and get predicted values. 
@@ -912,30 +967,44 @@ ls.btw.preds$fit <- predict(ls.btw.1, newdata = ls.btw.preds, re.form = NA) ## r
 
 ls.btw.preds <- as.data.frame(ls.btw.preds)
 
-#### calculate CIs ####
+#### calculate CIs (using boot.mer method from Sonderegger textbook) ####
 
-X <- model.matrix(~ LSBC_cover * Plot_treatment, ls.btw.preds)
-beta <- fixef(ls.btw.1)
-V <- vcov(ls.btw.1)
+  ## still use btw1.preds dataset generated above 
 
-ls.btw.preds$se <- sqrt(diag(X %*% V %*% t(X)))
+## function to generate the new predicted dataset
 
-ls.btw.preds$lwr <- ls.btw.preds$fit - 1.96 * ls.btw.preds$se
-ls.btw.preds$upr <- ls.btw.preds$fit + 1.96 * ls.btw.preds$se
+ls.btw.myStats <- function(ls.btw.star){
+  out <- predict( ls.btw.star, newdata=ls.btw.preds, re.form=~0 )
+  return(out)
+}
+
+## bootstrap the dataset
+
+ls.btw.boot <- lme4::bootMer(ls.btw.1, FUN=ls.btw.myStats, nsim = 1000 )
+
+## get CI from bootstrapped object 
+
+ls.btw.CI <- confint( ls.btw.boot,  level=0.95, ci='bca') 
+colnames(ls.btw.CI) <- c('ci.lwr','ci.upr') 
+ls.btw.ConfData <- cbind(ls.btw.preds, ls.btw.CI)
 
 #### plot ####
 
 reg_ls_btw <- ggplot(Between_plants,
        aes(x = LSBC_cover, y = Plant_cover)) +
-  ylim(-1,25) +
+  ylim(0,25) +
+  # xlim(-1,100) +
   geom_point(color = "black") +
-  geom_ribbon(data = ls.btw.preds,
-              aes(x = LSBC_cover, ymin = lwr, ymax = upr,
-                  fill = Plot_treatment, group = Plot_treatment),
-              inherit.aes = FALSE,
-              alpha = 0.25,
-              colour = NA) +
-  geom_line(data = ls.btw.preds,
+  geom_ribbon(data = ls.btw.ConfData,
+            aes(x = LSBC_cover,
+                ymin = pmax(ci.lwr, 0),   # <- truncate at 0
+                ymax = ci.upr,
+                fill = Plot_treatment,
+                group = Plot_treatment),
+            inherit.aes = FALSE,
+            alpha = 0.25,
+            colour = NA) +
+  geom_line(data = ls.btw.ConfData,
             aes(x = LSBC_cover, y = fit, group = Plot_treatment,
                 colour = Plot_treatment),
             inherit.aes = FALSE,
@@ -990,4 +1059,126 @@ plants_bsc_all <- plot_grid(
 )
 
 plants_bsc_all
+
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/plants_bsc_regs.pdf", plot = plants_bsc_all, width = 12, height = 10)
 ```
+
+In terms of significance, there are no significant predictors for A, but in B, Treatment(Sod) (p < 0.1) and Treatment(Sod) $x$ Total BSC cover (p < 0.05) are significant. For C there are no significant terms. In D, Treatment(Sod) (p < 0.1) and Treatment(Sod) $x$ Total BSC cover (p < 0.1) are significant. 
+
+# 12. Remove outlier from between-sod plots and rerun total and LSBC analyses
+
+There is one outlier in the between-sod plant cover data that seems like it might be causing problems. 
+
+```{r Filter outlier out}
+
+ggplot(Between_plants, aes(y = Plant_cover, fill = Plot_treatment)) +
+  geom_boxplot() ## single outlier at ~22
+
+between_plants_filt <- Between_plants %>%
+  filter(Plant_cover < 20)
+
+ggplot(between_plants_filt, aes(y = Plant_cover, fill = Plot_treatment)) +
+  geom_boxplot() ## removed successfully
+
+```
+
+## Run LSBC between with outlier removed
+
+```{r}
+
+ls.btw.rem <- lmer(Plant_cover ~ LSBC_cover*Plot_treatment + (1|Block),
+             data = between_plants_filt)
+
+summary(ls.btw.rem)
+
+anova(ls.btw.rem) ## remains significant 
+
+## post-hoc tests 
+
+plot(ls.btw.rem) ## looks okay
+
+qqnorm(resid(ls.btw.rem))
+qqline(resid(ls.btw.rem), col = "blue") ## fit looking a little worse -- squirrelly at tails? 
+
+#### try a sqrt transform of response? ####
+
+ls.btw.rem2 <- lmer(sqrt(Plant_cover) ~ LSBC_cover*Plot_treatment + (1|Block),
+             data = between_plants_filt)
+
+summary(ls.btw.rem2)
+
+## post-hoc tests 
+
+plot(ls.btw.rem2) ## looks okay
+
+qqnorm(resid(ls.btw.rem2))
+qqline(resid(ls.btw.rem2), col = "purple") ## actually somewhat better
+
+#### sqrt transform lsbc cover, too ####
+
+ls.btw.rem3 <- lmer(sqrt(Plant_cover) ~ sqrt(LSBC_cover)*Plot_treatment + (1|Block),
+             data = between_plants_filt)
+
+summary(ls.btw.rem3)
+
+anova(ls.btw.rem3) ## also remains significant here. 
+
+## post-hoc tests 
+
+plot(ls.btw.rem3) ## looks improved
+
+qqnorm(resid(ls.btw.rem3))
+qqline(resid(ls.btw.rem3), col = "hotpink") ## best fit
+
+```
+
+So, for LSBC, no matter how you slice it, the effect of lsbc*treatment remains significant. Effect is not just due to outlier; outlier is a valid observation, so I think we should keep it in. 
+
+## Run total biocrust between with outlier removed
+
+```{r}
+
+btw.rem1 <- lmer(Plant_cover ~ total_BSC_cover*Plot_treatment + (1|Block),
+             data = between_plants_filt)
+
+summary(btw.rem1)
+
+anova(btw.rem1)
+
+## post-hoc tests
+
+plot(btw.rem1) ## looks fine
+
+qqnorm(resid(btw.rem1))
+qqline(resid(btw.rem1), col = "hotpink") ## fit is poor
+
+#### sqrt plant cover ####
+
+btw.rem2 <- lmer(sqrt(Plant_cover) ~ total_BSC_cover*Plot_treatment + (1|Block),
+             data = between_plants_filt)
+
+summary(btw.rem2)
+
+## post-hoc tests
+
+plot(btw.rem2) ## looks fine
+
+qqnorm(resid(btw.rem2))
+qqline(resid(btw.rem2), col = "purple") ## not any better
+
+#### sqrt bsc cover too ####
+
+btw.rem3 <- lmer(sqrt(Plant_cover) ~ sqrt(total_BSC_cover)*Plot_treatment + (1|Block),
+             data = between_plants_filt)
+
+summary(btw.rem3)
+
+## post-hocs
+
+plot(btw.rem3) ## looks fine
+
+qqnorm(resid(btw.rem3))
+qqline(resid(btw.rem3), col = "green") ## still bad, just use OG data. 
+
+```
+

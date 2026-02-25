@@ -392,11 +392,11 @@ pairs(regrid(szn.emm, type = "response"))
 
 ## calculate estimated marginal means and pairwise comparisons using the ref_grid above
 
-LSBC.mod3_emm <- emmeans(LSBC.rg, ~ Treatment*Season, type = "response")
+LC.mod3_emm <- emmeans(LC.rg, ~ Treatment*Season, type = "response")
 
-regrid(LSBC.mod3_emm, type = "response")
+regrid(LC.mod3_emm, type = "response")
 
-pairs(regrid(LSBC.mod3_emm, type = "response"))
+pairs(regrid(LC.mod3_emm, type = "response"))
 
 #### generate cld for figures #### 
 
@@ -927,7 +927,6 @@ bamu_plot <- ggplot() +
 
 bamu_plot
 
-ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/capsule_bamu.pdf", plot = bamu_plot, width = 6, height = 6)
 
 ```
 
@@ -947,7 +946,6 @@ bsc_plot_all <- plot_grid(
 
 bsc_plot_all
 
-ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/capsule_bsc.pdf", plot = bsc_plot_all, width = 12, height = 8)
 
 ```
 

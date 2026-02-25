@@ -1,7 +1,7 @@
 Capsule_Cover_Analysis
 ================
 Keven Griffen
-2026-02-19
+2026-02-25
 
 ## 00.a Data Uploads
 
@@ -49,9 +49,9 @@ data <- data %>%
 #### Calculate percent covers ####
 
 data <- data %>%
-  mutate(total_bsc_cover = (total_BSC/total.hab)*100) %>%
-  mutate(lsbc_cover = (LSBC/total.hab)*100) %>%
-  mutate(lc_cover = (light.cyano/total.hab)*100)
+  mutate(total_bsc_cover = (total_BSC/total.points)*100) %>%
+  mutate(lsbc_cover = (LSBC/total.points)*100) %>%
+  mutate(lc_cover = (light.cyano/total.points)*100) 
 
 #### Check data structure, convert factors where needed ####
 
@@ -88,9 +88,9 @@ str(data)
     ##  $ LSBC                     : num  1 4 0 0 1 4 0.5 3 0 2.5 ...
     ##  $ not.hab                  : int  1 1 0 0 1 1 1 0 1 2 ...
     ##  $ total.hab                : num  24 25 25 25 24 26 26.5 23 24 24.5 ...
-    ##  $ total_bsc_cover          : num  100 100 100 100 100 100 100 100 100 100 ...
-    ##  $ lsbc_cover               : num  4.17 16 0 0 4.17 ...
-    ##  $ lc_cover                 : num  95.8 84 100 100 95.8 ...
+    ##  $ total_bsc_cover          : num  96 96.2 100 100 96 ...
+    ##  $ lsbc_cover               : num  4 15.4 0 0 4 ...
+    ##  $ lc_cover                 : num  92 80.8 100 100 92 ...
 
 ``` r
 ## create a season factor
@@ -159,9 +159,9 @@ str(data)
     ##  $ LSBC                     : num  1 4 0 0 1 4 0.5 3 0 2.5 ...
     ##  $ not.hab                  : int  1 1 0 0 1 1 1 0 1 2 ...
     ##  $ total.hab                : num  24 25 25 25 24 26 26.5 23 24 24.5 ...
-    ##  $ total_bsc_cover          : num  100 100 100 100 100 100 100 100 100 100 ...
-    ##  $ lsbc_cover               : num  4.17 16 0 0 4.17 ...
-    ##  $ lc_cover                 : num  95.8 84 100 100 95.8 ...
+    ##  $ total_bsc_cover          : num  96 96.2 100 100 96 ...
+    ##  $ lsbc_cover               : num  4 15.4 0 0 4 ...
+    ##  $ lc_cover                 : num  92 80.8 100 100 92 ...
     ##  $ Season                   : Factor w/ 3 levels "March 2024","October 2024",..: 1 1 1 1 1 1 1 1 1 1 ...
     ##  $ plot_fixed               : Factor w/ 30 levels "p1_b","p1_c",..: 1 3 2 8 7 9 10 12 11 14 ...
 
@@ -170,7 +170,7 @@ str(data)
 
 data <- data %>%
   mutate(Treatment = as.character(Treatment),
-         Treatment = recode(Treatment, "pellet" = "capsule"),
+         Treatment = dplyr::recode(Treatment, "pellet" = "capsule"),
          Treatment = factor(Treatment),
          Treatment = fct_relevel(Treatment, "broadcast", "capsule", "control")) ## purely for plot aesthetics later
 ```
@@ -307,53 +307,53 @@ summary(total.mod1)
     ## Formula: total_bsc_cover ~ Treatment * Season + (1 | Block/plot_fixed)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 687.9
+    ## REML criterion at convergence: 675.4
     ## 
     ## Scaled residuals: 
     ##      Min       1Q   Median       3Q      Max 
-    ## -2.85546 -0.34964 -0.00358  0.54785  1.90585 
+    ## -2.84788 -0.42535  0.04258  0.46668  2.05156 
     ## 
     ## Random effects:
     ##  Groups           Name        Variance Std.Dev.
-    ##  plot_fixed:Block (Intercept)   0.00    0.000  
-    ##  Block            (Intercept)  58.33    7.637  
-    ##  Residual                     190.95   13.818  
+    ##  plot_fixed:Block (Intercept)   0.0     0.000  
+    ##  Block            (Intercept)  38.4     6.197  
+    ##  Residual                     167.4    12.940  
     ## Number of obs: 90, groups:  plot_fixed:Block, 30; Block, 10
     ## 
     ## Fixed effects:
-    ##                                      Estimate Std. Error        df t value
-    ## (Intercept)                          99.61538    4.99278  56.32703  19.952
-    ## Treatmentcapsule                     -0.05983    6.17978  72.00000  -0.010
-    ## Treatmentcontrol                     -0.39970    6.17978  72.00000  -0.065
-    ## SeasonOctober 2024                   -4.46745    6.17978  72.00000  -0.723
-    ## SeasonMarch 2025                    -27.51437    6.17978  72.00000  -4.452
-    ## Treatmentcapsule:SeasonOctober 2024  -0.42462    8.73952  72.00000  -0.049
-    ## Treatmentcontrol:SeasonOctober 2024 -10.05484    8.73952  72.00000  -1.151
-    ## Treatmentcapsule:SeasonMarch 2025     3.44590    8.73952  72.00000   0.394
-    ## Treatmentcontrol:SeasonMarch 2025    -9.01560    8.73952  72.00000  -1.032
+    ##                                     Estimate Std. Error      df t value
+    ## (Intercept)                           95.816      4.537  63.359  21.119
+    ## Treatmentcapsule                       1.415      5.787  72.000   0.244
+    ## Treatmentcontrol                       1.721      5.787  72.000   0.297
+    ## SeasonOctober 2024                    -3.746      5.787  72.000  -0.647
+    ## SeasonMarch 2025                     -35.416      5.787  72.000  -6.120
+    ## Treatmentcapsule:SeasonOctober 2024   -1.007      8.184  72.000  -0.123
+    ## Treatmentcontrol:SeasonOctober 2024  -10.914      8.184  72.000  -1.334
+    ## Treatmentcapsule:SeasonMarch 2025      7.785      8.184  72.000   0.951
+    ## Treatmentcontrol:SeasonMarch 2025     -6.121      8.184  72.000  -0.748
     ##                                     Pr(>|t|)    
     ## (Intercept)                          < 2e-16 ***
-    ## Treatmentcapsule                       0.992    
-    ## Treatmentcontrol                       0.949    
-    ## SeasonOctober 2024                     0.472    
-    ## SeasonMarch 2025                    3.04e-05 ***
-    ## Treatmentcapsule:SeasonOctober 2024    0.961    
-    ## Treatmentcontrol:SeasonOctober 2024    0.254    
-    ## Treatmentcapsule:SeasonMarch 2025      0.695    
-    ## Treatmentcontrol:SeasonMarch 2025      0.306    
+    ## Treatmentcapsule                       0.808    
+    ## Treatmentcontrol                       0.767    
+    ## SeasonOctober 2024                     0.520    
+    ## SeasonMarch 2025                    4.42e-08 ***
+    ## Treatmentcapsule:SeasonOctober 2024    0.902    
+    ## Treatmentcontrol:SeasonOctober 2024    0.187    
+    ## Treatmentcapsule:SeasonMarch 2025      0.345    
+    ## Treatmentcontrol:SeasonMarch 2025      0.457    
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
     ## Correlation of Fixed Effects:
     ##                 (Intr) Trtmntcp Trtmntcn SO2024 SM2025 Trtmntcp:SO2024
-    ## Tretmntcpsl     -0.619                                                
-    ## Trtmntcntrl     -0.619  0.500                                         
-    ## SsnOctb2024     -0.619  0.500    0.500                                
-    ## SsnMrch2025     -0.619  0.500    0.500    0.500                       
-    ## Trtmntcp:SO2024  0.438 -0.707   -0.354   -0.707 -0.354                
-    ## Trtmntcn:SO2024  0.438 -0.354   -0.707   -0.707 -0.354  0.500         
-    ## Trtmntcp:SM2025  0.438 -0.707   -0.354   -0.354 -0.707  0.500         
-    ## Trtmntcn:SM2025  0.438 -0.354   -0.707   -0.354 -0.707  0.250         
+    ## Tretmntcpsl     -0.638                                                
+    ## Trtmntcntrl     -0.638  0.500                                         
+    ## SsnOctb2024     -0.638  0.500    0.500                                
+    ## SsnMrch2025     -0.638  0.500    0.500    0.500                       
+    ## Trtmntcp:SO2024  0.451 -0.707   -0.354   -0.707 -0.354                
+    ## Trtmntcn:SO2024  0.451 -0.354   -0.707   -0.707 -0.354  0.500         
+    ## Trtmntcp:SM2025  0.451 -0.707   -0.354   -0.354 -0.707  0.500         
+    ## Trtmntcn:SM2025  0.451 -0.354   -0.707   -0.354 -0.707  0.250         
     ##                 Trtmntcn:SO2024 Trtmntcp:SM2025
     ## Tretmntcpsl                                    
     ## Trtmntcntrl                                    
@@ -393,7 +393,7 @@ total.mod2 <- lmer(total_bsc_cover^3 ~ Treatment*Season + (1|Block/plot_fixed),
     ## boundary (singular) fit: see help('isSingular')
 
     ## Warning in as_lmerModLT(model, devfun): Model may not have converged with 1
-    ## eigenvalue close to zero: 6.7e-09
+    ## eigenvalue close to zero: 7.8e-09
 
 ``` r
 summary(total.mod2) ## <- same issue with plot/block variance
@@ -404,53 +404,53 @@ summary(total.mod2) ## <- same issue with plot/block variance
     ## Formula: total_bsc_cover^3 ~ Treatment * Season + (1 | Block/plot_fixed)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 2242.1
+    ## REML criterion at convergence: 2225.3
     ## 
     ## Scaled residuals: 
     ##      Min       1Q   Median       3Q      Max 
-    ## -2.10423 -0.47561 -0.01609  0.65624  2.02991 
+    ## -2.54526 -0.53951 -0.00785  0.47634  2.75508 
     ## 
     ## Random effects:
     ##  Groups           Name        Variance  Std.Dev.
     ##  plot_fixed:Block (Intercept) 0.000e+00      0  
-    ##  Block            (Intercept) 7.077e+09  84127  
-    ##  Residual                     4.305e+10 207479  
+    ##  Block            (Intercept) 1.976e+09  44448  
+    ##  Residual                     3.706e+10 192515  
     ## Number of obs: 90, groups:  plot_fixed:Block, 30; Block, 10
     ## 
     ## Fixed effects:
     ##                                       Estimate Std. Error         df t value
-    ## (Intercept)                          9.889e+05  7.080e+04  1.608e+02  13.968
-    ## Treatmentcapsule                    -1.649e+03  9.279e+04  1.376e+22  -0.018
-    ## Treatmentcontrol                    -1.063e+04  9.279e+04  1.051e+22  -0.115
-    ## SeasonOctober 2024                  -1.177e+05  9.279e+04  1.063e+22  -1.268
-    ## SeasonMarch 2025                    -4.747e+05  9.279e+04  5.126e+22  -5.116
-    ## Treatmentcapsule:SeasonOctober 2024  2.289e+03  1.312e+05  1.509e+21   0.017
-    ## Treatmentcontrol:SeasonOctober 2024 -2.272e+05  1.312e+05  1.436e+21  -1.731
-    ## Treatmentcapsule:SeasonMarch 2025    4.928e+04  1.312e+05  3.780e+21   0.376
-    ## Treatmentcontrol:SeasonMarch 2025   -1.894e+05  1.312e+05  1.824e+21  -1.444
+    ## (Intercept)                          8.821e+05  6.248e+04  3.694e+02  14.119
+    ## Treatmentcapsule                     4.176e+04  8.610e+04  1.540e+20   0.485
+    ## Treatmentcontrol                     4.885e+04  8.610e+04  5.490e+19   0.567
+    ## SeasonOctober 2024                  -9.089e+04  8.610e+04  1.469e+20  -1.056
+    ## SeasonMarch 2025                    -5.768e+05  8.610e+04  5.870e+19  -6.700
+    ## Treatmentcapsule:SeasonOctober 2024 -1.376e+04  1.218e+05  1.002e+21  -0.113
+    ## Treatmentcontrol:SeasonOctober 2024 -2.502e+05  1.218e+05  1.904e+20  -2.055
+    ## Treatmentcapsule:SeasonMarch 2025    1.068e+05  1.218e+05  2.579e+20   0.877
+    ## Treatmentcontrol:SeasonMarch 2025   -1.371e+05  1.218e+05  1.052e+20  -1.126
     ##                                     Pr(>|t|)    
     ## (Intercept)                          < 2e-16 ***
-    ## Treatmentcapsule                      0.9858    
-    ## Treatmentcontrol                      0.9088    
-    ## SeasonOctober 2024                    0.2048    
-    ## SeasonMarch 2025                    3.13e-07 ***
-    ## Treatmentcapsule:SeasonOctober 2024   0.9861    
-    ## Treatmentcontrol:SeasonOctober 2024   0.0834 .  
-    ## Treatmentcapsule:SeasonMarch 2025     0.7073    
-    ## Treatmentcontrol:SeasonMarch 2025     0.1489    
+    ## Treatmentcapsule                      0.6276    
+    ## Treatmentcontrol                      0.5704    
+    ## SeasonOctober 2024                    0.2911    
+    ## SeasonMarch 2025                    2.09e-11 ***
+    ## Treatmentcapsule:SeasonOctober 2024   0.9100    
+    ## Treatmentcontrol:SeasonOctober 2024   0.0399 *  
+    ## Treatmentcapsule:SeasonMarch 2025     0.3806    
+    ## Treatmentcontrol:SeasonMarch 2025     0.2602    
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
     ## Correlation of Fixed Effects:
     ##                 (Intr) Trtmntcp Trtmntcn SO2024 SM2025 Trtmntcp:SO2024
-    ## Tretmntcpsl     -0.655                                                
-    ## Trtmntcntrl     -0.655  0.500                                         
-    ## SsnOctb2024     -0.655  0.500    0.500                                
-    ## SsnMrch2025     -0.655  0.500    0.500    0.500                       
-    ## Trtmntcp:SO2024  0.463 -0.707   -0.354   -0.707 -0.354                
-    ## Trtmntcn:SO2024  0.463 -0.354   -0.707   -0.707 -0.354  0.500         
-    ## Trtmntcp:SM2025  0.463 -0.707   -0.354   -0.354 -0.707  0.500         
-    ## Trtmntcn:SM2025  0.463 -0.354   -0.707   -0.354 -0.707  0.250         
+    ## Tretmntcpsl     -0.689                                                
+    ## Trtmntcntrl     -0.689  0.500                                         
+    ## SsnOctb2024     -0.689  0.500    0.500                                
+    ## SsnMrch2025     -0.689  0.500    0.500    0.500                       
+    ## Trtmntcp:SO2024  0.487 -0.707   -0.354   -0.707 -0.354                
+    ## Trtmntcn:SO2024  0.487 -0.354   -0.707   -0.707 -0.354  0.500         
+    ## Trtmntcp:SM2025  0.487 -0.707   -0.354   -0.354 -0.707  0.500         
+    ## Trtmntcn:SM2025  0.487 -0.354   -0.707   -0.354 -0.707  0.250         
     ##                 Trtmntcn:SO2024 Trtmntcp:SM2025
     ## Tretmntcpsl                                    
     ## Trtmntcntrl                                    
@@ -488,7 +488,7 @@ total.mod3 <- lmer(total_bsc_cover^3 ~ Treatment*Season + (1|Block),
 ```
 
     ## Warning in as_lmerModLT(model, devfun): Model may not have converged with 1
-    ## eigenvalue close to zero: 6.7e-09
+    ## eigenvalue close to zero: 7.8e-09
 
 ``` r
 summary(total.mod3) ## <- convergence warning 
@@ -499,52 +499,52 @@ summary(total.mod3) ## <- convergence warning
     ## Formula: total_bsc_cover^3 ~ Treatment * Season + (1 | Block)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 2242.1
+    ## REML criterion at convergence: 2225.3
     ## 
     ## Scaled residuals: 
     ##      Min       1Q   Median       3Q      Max 
-    ## -2.10423 -0.47561 -0.01609  0.65624  2.02991 
+    ## -2.54526 -0.53951 -0.00785  0.47634  2.75508 
     ## 
     ## Random effects:
     ##  Groups   Name        Variance  Std.Dev.
-    ##  Block    (Intercept) 7.077e+09  84127  
-    ##  Residual             4.305e+10 207479  
+    ##  Block    (Intercept) 1.976e+09  44447  
+    ##  Residual             3.706e+10 192515  
     ## Number of obs: 90, groups:  Block, 10
     ## 
     ## Fixed effects:
     ##                                       Estimate Std. Error         df t value
-    ## (Intercept)                          9.889e+05  7.080e+04  1.608e+02  13.968
-    ## Treatmentcapsule                    -1.649e+03  9.279e+04  8.269e+24  -0.018
-    ## Treatmentcontrol                    -1.063e+04  9.279e+04  1.730e+21  -0.115
-    ## SeasonOctober 2024                  -1.177e+05  9.279e+04  1.191e+24  -1.268
-    ## SeasonMarch 2025                    -4.747e+05  9.279e+04  1.913e+21  -5.116
-    ## Treatmentcapsule:SeasonOctober 2024  2.289e+03  1.312e+05  4.876e+22   0.017
-    ## Treatmentcontrol:SeasonOctober 2024 -2.272e+05  1.312e+05  2.634e+22  -1.731
-    ## Treatmentcapsule:SeasonMarch 2025    4.928e+04  1.312e+05  9.449e+21   0.376
-    ## Treatmentcontrol:SeasonMarch 2025   -1.894e+05  1.312e+05  4.435e+21  -1.444
+    ## (Intercept)                          8.821e+05  6.248e+04  3.694e+02  14.119
+    ## Treatmentcapsule                     4.176e+04  8.610e+04  6.338e+22   0.485
+    ## Treatmentcontrol                     4.885e+04  8.610e+04  2.433e+21   0.567
+    ## SeasonOctober 2024                  -9.089e+04  8.610e+04  5.246e+21  -1.056
+    ## SeasonMarch 2025                    -5.768e+05  8.610e+04  5.217e+21  -6.700
+    ## Treatmentcapsule:SeasonOctober 2024 -1.376e+04  1.218e+05  2.828e+21  -0.113
+    ## Treatmentcontrol:SeasonOctober 2024 -2.502e+05  1.218e+05  1.039e+21  -2.055
+    ## Treatmentcapsule:SeasonMarch 2025    1.068e+05  1.218e+05  7.945e+21   0.877
+    ## Treatmentcontrol:SeasonMarch 2025   -1.371e+05  1.218e+05  3.982e+20  -1.126
     ##                                     Pr(>|t|)    
     ## (Intercept)                          < 2e-16 ***
-    ## Treatmentcapsule                      0.9858    
-    ## Treatmentcontrol                      0.9088    
-    ## SeasonOctober 2024                    0.2048    
-    ## SeasonMarch 2025                    3.13e-07 ***
-    ## Treatmentcapsule:SeasonOctober 2024   0.9861    
-    ## Treatmentcontrol:SeasonOctober 2024   0.0834 .  
-    ## Treatmentcapsule:SeasonMarch 2025     0.7073    
-    ## Treatmentcontrol:SeasonMarch 2025     0.1489    
+    ## Treatmentcapsule                      0.6276    
+    ## Treatmentcontrol                      0.5704    
+    ## SeasonOctober 2024                    0.2911    
+    ## SeasonMarch 2025                    2.09e-11 ***
+    ## Treatmentcapsule:SeasonOctober 2024   0.9100    
+    ## Treatmentcontrol:SeasonOctober 2024   0.0399 *  
+    ## Treatmentcapsule:SeasonMarch 2025     0.3806    
+    ## Treatmentcontrol:SeasonMarch 2025     0.2602    
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
     ## Correlation of Fixed Effects:
     ##                 (Intr) Trtmntcp Trtmntcn SO2024 SM2025 Trtmntcp:SO2024
-    ## Tretmntcpsl     -0.655                                                
-    ## Trtmntcntrl     -0.655  0.500                                         
-    ## SsnOctb2024     -0.655  0.500    0.500                                
-    ## SsnMrch2025     -0.655  0.500    0.500    0.500                       
-    ## Trtmntcp:SO2024  0.463 -0.707   -0.354   -0.707 -0.354                
-    ## Trtmntcn:SO2024  0.463 -0.354   -0.707   -0.707 -0.354  0.500         
-    ## Trtmntcp:SM2025  0.463 -0.707   -0.354   -0.354 -0.707  0.500         
-    ## Trtmntcn:SM2025  0.463 -0.354   -0.707   -0.354 -0.707  0.250         
+    ## Tretmntcpsl     -0.689                                                
+    ## Trtmntcntrl     -0.689  0.500                                         
+    ## SsnOctb2024     -0.689  0.500    0.500                                
+    ## SsnMrch2025     -0.689  0.500    0.500    0.500                       
+    ## Trtmntcp:SO2024  0.487 -0.707   -0.354   -0.707 -0.354                
+    ## Trtmntcn:SO2024  0.487 -0.354   -0.707   -0.707 -0.354  0.500         
+    ## Trtmntcp:SM2025  0.487 -0.707   -0.354   -0.354 -0.707  0.500         
+    ## Trtmntcn:SM2025  0.487 -0.354   -0.707   -0.354 -0.707  0.250         
     ##                 Trtmntcn:SO2024 Trtmntcp:SM2025
     ## Tretmntcpsl                                    
     ## Trtmntcntrl                                    
@@ -577,8 +577,10 @@ total.mod4 <- lmer(total_bsc_cover^3 ~ Treatment*Season + (1|plot_fixed),
                   data = data)
 ```
 
+    ## boundary (singular) fit: see help('isSingular')
+
     ## Warning in as_lmerModLT(model, devfun): Model may not have converged with 1
-    ## eigenvalue close to zero: 4.3e-09
+    ## eigenvalue close to zero: 8.3e-09
 
 ``` r
 summary(total.mod4) ## also throws a convergence warning. 
@@ -589,39 +591,39 @@ summary(total.mod4) ## also throws a convergence warning.
     ## Formula: total_bsc_cover^3 ~ Treatment * Season + (1 | plot_fixed)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 2246.3
+    ## REML criterion at convergence: 2226
     ## 
     ## Scaled residuals: 
-    ##     Min      1Q  Median      3Q     Max 
-    ## -2.5232 -0.4335  0.0565  0.5716  2.1684 
+    ##      Min       1Q   Median       3Q      Max 
+    ## -2.77533 -0.53012  0.01309  0.47310  2.76420 
     ## 
     ## Random effects:
     ##  Groups     Name        Variance  Std.Dev.
-    ##  plot_fixed (Intercept) 9.261e+07   9623  
-    ##  Residual               5.003e+10 223679  
+    ##  plot_fixed (Intercept) 0.000e+00      0  
+    ##  Residual               3.904e+10 197580  
     ## Number of obs: 90, groups:  plot_fixed, 30
     ## 
     ## Fixed effects:
     ##                                       Estimate Std. Error         df t value
-    ## (Intercept)                          9.889e+05  7.080e+04  2.412e+02  13.968
-    ## Treatmentcapsule                    -1.649e+03  1.001e+05  2.412e+02  -0.016
-    ## Treatmentcontrol                    -1.063e+04  1.001e+05  2.412e+02  -0.106
-    ## SeasonOctober 2024                  -1.177e+05  1.000e+05  2.685e+17  -1.176
-    ## SeasonMarch 2025                    -4.747e+05  1.000e+05  5.178e+17  -4.745
-    ## Treatmentcapsule:SeasonOctober 2024  2.289e+03  1.415e+05  1.062e+19   0.016
-    ## Treatmentcontrol:SeasonOctober 2024 -2.272e+05  1.415e+05  1.058e+18  -1.606
-    ## Treatmentcapsule:SeasonMarch 2025    4.928e+04  1.415e+05  3.276e+18   0.348
-    ## Treatmentcontrol:SeasonMarch 2025   -1.894e+05  1.415e+05  4.067e+18  -1.339
+    ## (Intercept)                          8.821e+05  6.248e+04  2.561e+36  14.119
+    ## Treatmentcapsule                     4.176e+04  8.836e+04  2.561e+36   0.473
+    ## Treatmentcontrol                     4.885e+04  8.836e+04  2.561e+36   0.553
+    ## SeasonOctober 2024                  -9.089e+04  8.836e+04  2.561e+36  -1.029
+    ## SeasonMarch 2025                    -5.768e+05  8.836e+04  2.561e+36  -6.528
+    ## Treatmentcapsule:SeasonOctober 2024 -1.376e+04  1.250e+05  2.561e+36  -0.110
+    ## Treatmentcontrol:SeasonOctober 2024 -2.502e+05  1.250e+05  2.561e+36  -2.002
+    ## Treatmentcapsule:SeasonMarch 2025    1.068e+05  1.250e+05  2.561e+36   0.854
+    ## Treatmentcontrol:SeasonMarch 2025   -1.371e+05  1.250e+05  2.561e+36  -1.097
     ##                                     Pr(>|t|)    
     ## (Intercept)                          < 2e-16 ***
-    ## Treatmentcapsule                       0.987    
-    ## Treatmentcontrol                       0.916    
-    ## SeasonOctober 2024                     0.239    
-    ## SeasonMarch 2025                    2.08e-06 ***
-    ## Treatmentcapsule:SeasonOctober 2024    0.987    
-    ## Treatmentcontrol:SeasonOctober 2024    0.108    
-    ## Treatmentcapsule:SeasonMarch 2025      0.728    
-    ## Treatmentcontrol:SeasonMarch 2025      0.181    
+    ## Treatmentcapsule                      0.6365    
+    ## Treatmentcontrol                      0.5803    
+    ## SeasonOctober 2024                    0.3037    
+    ## SeasonMarch 2025                    6.66e-11 ***
+    ## Treatmentcapsule:SeasonOctober 2024   0.9123    
+    ## Treatmentcontrol:SeasonOctober 2024   0.0453 *  
+    ## Treatmentcapsule:SeasonMarch 2025     0.3929    
+    ## Treatmentcontrol:SeasonMarch 2025     0.2726    
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
@@ -629,12 +631,12 @@ summary(total.mod4) ## also throws a convergence warning.
     ##                 (Intr) Trtmntcp Trtmntcn SO2024 SM2025 Trtmntcp:SO2024
     ## Tretmntcpsl     -0.707                                                
     ## Trtmntcntrl     -0.707  0.500                                         
-    ## SsnOctb2024     -0.706  0.500    0.500                                
-    ## SsnMrch2025     -0.706  0.500    0.500    0.500                       
-    ## Trtmntcp:SO2024  0.500 -0.706   -0.353   -0.707 -0.354                
-    ## Trtmntcn:SO2024  0.500 -0.353   -0.706   -0.707 -0.354  0.500         
-    ## Trtmntcp:SM2025  0.500 -0.706   -0.353   -0.354 -0.707  0.500         
-    ## Trtmntcn:SM2025  0.500 -0.353   -0.706   -0.354 -0.707  0.250         
+    ## SsnOctb2024     -0.707  0.500    0.500                                
+    ## SsnMrch2025     -0.707  0.500    0.500    0.500                       
+    ## Trtmntcp:SO2024  0.500 -0.707   -0.354   -0.707 -0.354                
+    ## Trtmntcn:SO2024  0.500 -0.354   -0.707   -0.707 -0.354  0.500         
+    ## Trtmntcp:SM2025  0.500 -0.707   -0.354   -0.354 -0.707  0.500         
+    ## Trtmntcn:SM2025  0.500 -0.354   -0.707   -0.354 -0.707  0.250         
     ##                 Trtmntcn:SO2024 Trtmntcp:SM2025
     ## Tretmntcpsl                                    
     ## Trtmntcntrl                                    
@@ -643,44 +645,46 @@ summary(total.mod4) ## also throws a convergence warning.
     ## Trtmntcp:SO2024                                
     ## Trtmntcn:SO2024                                
     ## Trtmntcp:SM2025  0.250                         
-    ## Trtmntcn:SM2025  0.500           0.500
+    ## Trtmntcn:SM2025  0.500           0.500         
+    ## optimizer (nloptwrap) convergence code: 0 (OK)
+    ## boundary (singular) fit: see help('isSingular')
 
 ``` r
 ranef(total.mod4)
 ```
 
     ## $plot_fixed
-    ##        (Intercept)
-    ## p1_b    876.016866
-    ## p1_c     46.223833
-    ## p1_p    352.332475
-    ## p10_b  -833.108922
-    ## p10_c  -502.995624
-    ## p10_p  -677.859187
-    ## p2_b    744.253163
-    ## p2_c    234.209934
-    ## p2_p    815.175159
-    ## p3_b    751.597467
-    ## p3_c    320.172887
-    ## p3_p    845.176354
-    ## p4_b    464.056600
-    ## p4_c    451.982428
-    ## p4_p    591.355270
-    ## p5_b    193.210141
-    ## p5_c   -739.200045
-    ## p5_p    267.314911
-    ## p6_b   -600.899238
-    ## p6_c    -70.298627
-    ## p6_p     33.113221
-    ## p7_b    376.133034
-    ## p7_c    239.089741
-    ## p7_p   -191.485428
-    ## p8_b   -386.686126
-    ## p8_c    101.809228
-    ## p8_p      1.634638
-    ## p9_b  -1584.572985
-    ## p9_c    -80.993756
-    ## p9_p  -2036.757413
+    ##       (Intercept)
+    ## p1_b            0
+    ## p1_c            0
+    ## p1_p            0
+    ## p10_b           0
+    ## p10_c           0
+    ## p10_p           0
+    ## p2_b            0
+    ## p2_c            0
+    ## p2_p            0
+    ## p3_b            0
+    ## p3_c            0
+    ## p3_p            0
+    ## p4_b            0
+    ## p4_c            0
+    ## p4_p            0
+    ## p5_b            0
+    ## p5_c            0
+    ## p5_p            0
+    ## p6_b            0
+    ## p6_c            0
+    ## p6_p            0
+    ## p7_b            0
+    ## p7_c            0
+    ## p7_p            0
+    ## p8_b            0
+    ## p8_c            0
+    ## p8_p            0
+    ## p9_b            0
+    ## p9_c            0
+    ## p9_p            0
     ## 
     ## with conditional variances for "plot_fixed"
 
@@ -722,53 +726,53 @@ summary(LC_mod1)
     ## Formula: lc_cover ~ Treatment * Season + (1 | Block/plot_fixed)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 710.6
+    ## REML criterion at convergence: 694.3
     ## 
     ## Scaled residuals: 
-    ##      Min       1Q   Median       3Q      Max 
-    ## -2.32091 -0.64169  0.03967  0.61178  2.09534 
+    ##     Min      1Q  Median      3Q     Max 
+    ## -2.3911 -0.5896  0.0183  0.7419  1.9261 
     ## 
     ## Random effects:
-    ##  Groups           Name        Variance  Std.Dev. 
-    ##  plot_fixed:Block (Intercept) 6.234e-06  0.002497
-    ##  Block            (Intercept) 1.269e+02 11.265421
-    ##  Residual                     2.412e+02 15.529528
+    ##  Groups           Name        Variance Std.Dev.
+    ##  plot_fixed:Block (Intercept)   8.93    2.988  
+    ##  Block            (Intercept)  65.16    8.072  
+    ##  Residual                     199.17   14.113  
     ## Number of obs: 90, groups:  plot_fixed:Block, 30; Block, 10
     ## 
     ## Fixed effects:
-    ##                                     Estimate Std. Error       df t value
-    ## (Intercept)                          88.7976     6.0669  41.5217  14.636
-    ## Treatmentcapsule                     -5.0096     6.9450  71.9992  -0.721
-    ## Treatmentcontrol                    -14.5148     6.9450  71.9992  -2.090
-    ## SeasonOctober 2024                   -2.0042     6.9450  71.9992  -0.289
-    ## SeasonMarch 2025                    -27.9153     6.9450  71.9992  -4.019
-    ## Treatmentcapsule:SeasonOctober 2024   1.7539     9.8217  71.9992   0.179
-    ## Treatmentcontrol:SeasonOctober 2024   0.8249     9.8217  71.9992   0.084
-    ## Treatmentcapsule:SeasonMarch 2025     3.0659     9.8217  71.9992   0.312
-    ## Treatmentcontrol:SeasonMarch 2025    11.4849     9.8217  71.9992   1.169
+    ##                                     Estimate Std. Error      df t value
+    ## (Intercept)                           85.415      5.227  54.430  16.340
+    ## Treatmentcapsule                      -3.661      6.451  67.490  -0.568
+    ## Treatmentcontrol                     -12.335      6.451  67.490  -1.912
+    ## SeasonOctober 2024                    -1.470      6.311  54.000  -0.233
+    ## SeasonMarch 2025                     -35.415      6.311  54.000  -5.611
+    ## Treatmentcapsule:SeasonOctober 2024    1.254      8.926  54.000   0.140
+    ## Treatmentcontrol:SeasonOctober 2024   -0.259      8.926  54.000  -0.029
+    ## Treatmentcapsule:SeasonMarch 2025      7.261      8.926  54.000   0.814
+    ## Treatmentcontrol:SeasonMarch 2025     13.535      8.926  54.000   1.516
     ##                                     Pr(>|t|)    
     ## (Intercept)                          < 2e-16 ***
-    ## Treatmentcapsule                    0.473048    
-    ## Treatmentcontrol                    0.040154 *  
-    ## SeasonOctober 2024                  0.773730    
-    ## SeasonMarch 2025                    0.000142 ***
-    ## Treatmentcapsule:SeasonOctober 2024 0.858775    
-    ## Treatmentcontrol:SeasonOctober 2024 0.933299    
-    ## Treatmentcapsule:SeasonMarch 2025   0.755827    
-    ## Treatmentcontrol:SeasonMarch 2025   0.246125    
+    ## Treatmentcapsule                      0.5722    
+    ## Treatmentcontrol                      0.0601 .  
+    ## SeasonOctober 2024                    0.8168    
+    ## SeasonMarch 2025                    7.11e-07 ***
+    ## Treatmentcapsule:SeasonOctober 2024   0.8888    
+    ## Treatmentcontrol:SeasonOctober 2024   0.9770    
+    ## Treatmentcapsule:SeasonMarch 2025     0.4195    
+    ## Treatmentcontrol:SeasonMarch 2025     0.1353    
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
     ## Correlation of Fixed Effects:
     ##                 (Intr) Trtmntcp Trtmntcn SO2024 SM2025 Trtmntcp:SO2024
-    ## Tretmntcpsl     -0.572                                                
-    ## Trtmntcntrl     -0.572  0.500                                         
-    ## SsnOctb2024     -0.572  0.500    0.500                                
-    ## SsnMrch2025     -0.572  0.500    0.500    0.500                       
-    ## Trtmntcp:SO2024  0.405 -0.707   -0.354   -0.707 -0.354                
-    ## Trtmntcn:SO2024  0.405 -0.354   -0.707   -0.707 -0.354  0.500         
-    ## Trtmntcp:SM2025  0.405 -0.707   -0.354   -0.354 -0.707  0.500         
-    ## Trtmntcn:SM2025  0.405 -0.354   -0.707   -0.354 -0.707  0.250         
+    ## Tretmntcpsl     -0.617                                                
+    ## Trtmntcntrl     -0.617  0.500                                         
+    ## SsnOctb2024     -0.604  0.489    0.489                                
+    ## SsnMrch2025     -0.604  0.489    0.489    0.500                       
+    ## Trtmntcp:SO2024  0.427 -0.692   -0.346   -0.707 -0.354                
+    ## Trtmntcn:SO2024  0.427 -0.346   -0.692   -0.707 -0.354  0.500         
+    ## Trtmntcp:SM2025  0.427 -0.692   -0.346   -0.354 -0.707  0.500         
+    ## Trtmntcn:SM2025  0.427 -0.346   -0.692   -0.354 -0.707  0.250         
     ##                 Trtmntcn:SO2024 Trtmntcp:SM2025
     ## Tretmntcpsl                                    
     ## Trtmntcntrl                                    
@@ -783,7 +787,7 @@ summary(LC_mod1)
 AIC(LC_mod1)
 ```
 
-    ## [1] 734.6367
+    ## [1] 718.3411
 
 ``` r
 ## post-hoc tests
@@ -795,7 +799,7 @@ plot(LC_mod1) ## a little weird but look okay
 
 ``` r
 qqnorm(resid(LC_mod1))
-qqline(resid(LC_mod1), col = "hotpink") ## fit is actually great
+qqline(resid(LC_mod1), col = "hotpink") ## fit is okay
 ```
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/Light%20Cyano%20model-4.png)<!-- -->
@@ -814,52 +818,52 @@ summary(LC_mod1.5)
     ## Formula: lc_cover ~ Treatment * Season + (1 | Block)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 710.6
+    ## REML criterion at convergence: 694.5
     ## 
     ## Scaled residuals: 
     ##      Min       1Q   Median       3Q      Max 
-    ## -2.32091 -0.64170  0.03966  0.61177  2.09537 
+    ## -2.42326 -0.59291  0.04203  0.75796  1.97902 
     ## 
     ## Random effects:
     ##  Groups   Name        Variance Std.Dev.
-    ##  Block    (Intercept) 126.9    11.27   
-    ##  Residual             241.2    15.53   
+    ##  Block    (Intercept)  67.39    8.209  
+    ##  Residual             205.87   14.348  
     ## Number of obs: 90, groups:  Block, 10
     ## 
     ## Fixed effects:
-    ##                                     Estimate Std. Error       df t value
-    ## (Intercept)                          88.7976     6.0670  41.5145  14.636
-    ## Treatmentcapsule                     -5.0096     6.9450  71.9998  -0.721
-    ## Treatmentcontrol                    -14.5148     6.9450  71.9998  -2.090
-    ## SeasonOctober 2024                   -2.0042     6.9450  71.9998  -0.289
-    ## SeasonMarch 2025                    -27.9153     6.9450  71.9998  -4.019
-    ## Treatmentcapsule:SeasonOctober 2024   1.7539     9.8217  71.9998   0.179
-    ## Treatmentcontrol:SeasonOctober 2024   0.8249     9.8217  71.9998   0.084
-    ## Treatmentcapsule:SeasonMarch 2025     3.0659     9.8217  71.9998   0.312
-    ## Treatmentcontrol:SeasonMarch 2025    11.4849     9.8217  71.9998   1.169
+    ##                                     Estimate Std. Error      df t value
+    ## (Intercept)                           85.415      5.227  54.488  16.340
+    ## Treatmentcapsule                      -3.661      6.417  72.000  -0.571
+    ## Treatmentcontrol                     -12.335      6.417  72.000  -1.922
+    ## SeasonOctober 2024                    -1.470      6.417  72.000  -0.229
+    ## SeasonMarch 2025                     -35.415      6.417  72.000  -5.519
+    ## Treatmentcapsule:SeasonOctober 2024    1.254      9.075  72.000   0.138
+    ## Treatmentcontrol:SeasonOctober 2024   -0.259      9.075  72.000  -0.029
+    ## Treatmentcapsule:SeasonMarch 2025      7.261      9.075  72.000   0.800
+    ## Treatmentcontrol:SeasonMarch 2025     13.535      9.075  72.000   1.492
     ##                                     Pr(>|t|)    
     ## (Intercept)                          < 2e-16 ***
-    ## Treatmentcapsule                    0.473046    
-    ## Treatmentcontrol                    0.040153 *  
-    ## SeasonOctober 2024                  0.773729    
-    ## SeasonMarch 2025                    0.000142 ***
-    ## Treatmentcapsule:SeasonOctober 2024 0.858775    
-    ## Treatmentcontrol:SeasonOctober 2024 0.933299    
-    ## Treatmentcapsule:SeasonMarch 2025   0.755826    
-    ## Treatmentcontrol:SeasonMarch 2025   0.246122    
+    ## Treatmentcapsule                      0.5700    
+    ## Treatmentcontrol                      0.0585 .  
+    ## SeasonOctober 2024                    0.8195    
+    ## SeasonMarch 2025                    5.08e-07 ***
+    ## Treatmentcapsule:SeasonOctober 2024   0.8905    
+    ## Treatmentcontrol:SeasonOctober 2024   0.9773    
+    ## Treatmentcapsule:SeasonMarch 2025     0.4262    
+    ## Treatmentcontrol:SeasonMarch 2025     0.1402    
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
     ## Correlation of Fixed Effects:
     ##                 (Intr) Trtmntcp Trtmntcn SO2024 SM2025 Trtmntcp:SO2024
-    ## Tretmntcpsl     -0.572                                                
-    ## Trtmntcntrl     -0.572  0.500                                         
-    ## SsnOctb2024     -0.572  0.500    0.500                                
-    ## SsnMrch2025     -0.572  0.500    0.500    0.500                       
-    ## Trtmntcp:SO2024  0.405 -0.707   -0.354   -0.707 -0.354                
-    ## Trtmntcn:SO2024  0.405 -0.354   -0.707   -0.707 -0.354  0.500         
-    ## Trtmntcp:SM2025  0.405 -0.707   -0.354   -0.354 -0.707  0.500         
-    ## Trtmntcn:SM2025  0.405 -0.354   -0.707   -0.354 -0.707  0.250         
+    ## Tretmntcpsl     -0.614                                                
+    ## Trtmntcntrl     -0.614  0.500                                         
+    ## SsnOctb2024     -0.614  0.500    0.500                                
+    ## SsnMrch2025     -0.614  0.500    0.500    0.500                       
+    ## Trtmntcp:SO2024  0.434 -0.707   -0.354   -0.707 -0.354                
+    ## Trtmntcn:SO2024  0.434 -0.354   -0.707   -0.707 -0.354  0.500         
+    ## Trtmntcp:SM2025  0.434 -0.707   -0.354   -0.354 -0.707  0.500         
+    ## Trtmntcn:SM2025  0.434 -0.354   -0.707   -0.354 -0.707  0.250         
     ##                 Trtmntcn:SO2024 Trtmntcp:SM2025
     ## Tretmntcpsl                                    
     ## Trtmntcntrl                                    
@@ -874,18 +878,26 @@ summary(LC_mod1.5)
 AIC(LC_mod1.5) ## no difference 
 ```
 
-    ## [1] 732.6367
+    ## [1] 716.4508
+
+``` r
+anova(LC_mod1.5)
+```
+
+    ## Type III Analysis of Variance Table with Satterthwaite's method
+    ##                   Sum Sq Mean Sq NumDF DenDF F value    Pr(>F)    
+    ## Treatment         1134.5   567.3     2    72  2.7555   0.07029 .  
+    ## Season           15602.9  7801.4     2    72 37.8959 5.709e-12 ***
+    ## Treatment:Season   629.1   157.3     4    72  0.7639   0.55217    
+    ## ---
+    ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
 ``` r
 #### Drop Interaction of Treatment and Season? ####
 
 LC_mod2 <- lmer(lc_cover ~ Treatment + Season + (1|Block/plot_fixed),
                 data = data)
-```
 
-    ## boundary (singular) fit: see help('isSingular')
-
-``` r
 summary(LC_mod2) ## singular fit
 ```
 
@@ -894,43 +906,41 @@ summary(LC_mod2) ## singular fit
     ## Formula: lc_cover ~ Treatment + Season + (1 | Block/plot_fixed)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 737
+    ## REML criterion at convergence: 721.2
     ## 
     ## Scaled residuals: 
-    ##      Min       1Q   Median       3Q      Max 
-    ## -2.22763 -0.63610  0.07429  0.66038  1.98225 
+    ##     Min      1Q  Median      3Q     Max 
+    ## -2.5419 -0.5591  0.1192  0.6988  1.8323 
     ## 
     ## Random effects:
     ##  Groups           Name        Variance Std.Dev.
-    ##  plot_fixed:Block (Intercept)   0.0     0.00   
-    ##  Block            (Intercept) 127.7    11.30   
-    ##  Residual                     234.6    15.32   
+    ##  plot_fixed:Block (Intercept)   9.892   3.145  
+    ##  Block            (Intercept)  65.161   8.072  
+    ##  Residual                     196.278  14.010  
     ## Number of obs: 90, groups:  plot_fixed:Block, 30; Block, 10
     ## 
     ## Fixed effects:
-    ##                    Estimate Std. Error      df t value Pr(>|t|)    
-    ## (Intercept)          86.894      5.079  24.040  17.107 5.81e-15 ***
-    ## Treatmentcapsule     -3.403      3.955  76.000  -0.860   0.3922    
-    ## Treatmentcontrol    -10.412      3.955  76.000  -2.633   0.0103 *  
-    ## SeasonOctober 2024   -1.145      3.955  76.000  -0.289   0.7730    
-    ## SeasonMarch 2025    -23.065      3.955  76.000  -5.832 1.26e-07 ***
+    ##                    Estimate Std. Error       df t value Pr(>|t|)    
+    ## (Intercept)         82.9936     4.2906  31.4312  19.343  < 2e-16 ***
+    ## Treatmentcapsule    -0.8231     3.8812  18.0000  -0.212   0.8344    
+    ## Treatmentcontrol    -7.9094     3.8812  18.0000  -2.038   0.0565 .  
+    ## SeasonOctober 2024  -1.1381     3.6173  57.9996  -0.315   0.7542    
+    ## SeasonMarch 2025   -28.4827     3.6173  57.9996  -7.874 9.97e-11 ***
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
     ## Correlation of Fixed Effects:
     ##             (Intr) Trtmntcp Trtmntcn SO2024
-    ## Tretmntcpsl -0.389                         
-    ## Trtmntcntrl -0.389  0.500                  
-    ## SsnOctb2024 -0.389  0.000    0.000         
-    ## SsnMrch2025 -0.389  0.000    0.000    0.500
-    ## optimizer (nloptwrap) convergence code: 0 (OK)
-    ## boundary (singular) fit: see help('isSingular')
+    ## Tretmntcpsl -0.452                         
+    ## Trtmntcntrl -0.452  0.500                  
+    ## SsnOctb2024 -0.422  0.000    0.000         
+    ## SsnMrch2025 -0.422  0.000    0.000    0.500
 
 ``` r
 AIC(LC_mod2) ## AIC higher
 ```
 
-    ## [1] 753.0186
+    ## [1] 737.2057
 
 ``` r
 ## keep interaction in the model 
@@ -952,52 +962,52 @@ summary(LC_mod3)
     ## Formula: asin_lc ~ Treatment + Season + Treatment * Season + (1 | Block)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 9.6
+    ## REML criterion at convergence: -15.9
     ## 
     ## Scaled residuals: 
     ##      Min       1Q   Median       3Q      Max 
-    ## -2.04098 -0.71891 -0.01103  0.54320  2.24764 
+    ## -2.37542 -0.55843  0.00939  0.65906  2.21453 
     ## 
     ## Random effects:
     ##  Groups   Name        Variance Std.Dev.
-    ##  Block    (Intercept) 0.01951  0.1397  
-    ##  Residual             0.04256  0.2063  
+    ##  Block    (Intercept) 0.008622 0.09286 
+    ##  Residual             0.032532 0.18037 
     ## Number of obs: 90, groups:  Block, 10
     ## 
     ## Fixed effects:
-    ##                                     Estimate Std. Error       df t value
-    ## (Intercept)                          1.26271    0.07878 45.24242  16.027
-    ## Treatmentcapsule                    -0.09368    0.09226 72.00000  -1.015
-    ## Treatmentcontrol                    -0.12912    0.09226 72.00000  -1.400
-    ## SeasonOctober 2024                  -0.01933    0.09226 72.00000  -0.210
-    ## SeasonMarch 2025                    -0.32876    0.09226 72.00000  -3.563
-    ## Treatmentcapsule:SeasonOctober 2024  0.01174    0.13048 72.00000   0.090
-    ## Treatmentcontrol:SeasonOctober 2024 -0.06973    0.13048 72.00000  -0.534
-    ## Treatmentcapsule:SeasonMarch 2025    0.05452    0.13048 72.00000   0.418
-    ## Treatmentcontrol:SeasonMarch 2025    0.06417    0.13048 72.00000   0.492
+    ##                                       Estimate Std. Error         df t value
+    ## (Intercept)                          1.1931271  0.0641515 59.9485903  18.599
+    ## Treatmentcapsule                    -0.0517132  0.0806622 72.0000001  -0.641
+    ## Treatmentcontrol                    -0.0910594  0.0806622 72.0000001  -1.129
+    ## SeasonOctober 2024                  -0.0061945  0.0806622 72.0000001  -0.077
+    ## SeasonMarch 2025                    -0.4100461  0.0806622 72.0000001  -5.083
+    ## Treatmentcapsule:SeasonOctober 2024 -0.0008751  0.1140736 72.0000001  -0.008
+    ## Treatmentcontrol:SeasonOctober 2024 -0.0781424  0.1140736 72.0000001  -0.685
+    ## Treatmentcapsule:SeasonMarch 2025    0.0905340  0.1140736 72.0000001   0.794
+    ## Treatmentcontrol:SeasonMarch 2025    0.1027632  0.1140736 72.0000001   0.901
     ##                                     Pr(>|t|)    
     ## (Intercept)                          < 2e-16 ***
-    ## Treatmentcapsule                    0.313330    
-    ## Treatmentcontrol                    0.165949    
-    ## SeasonOctober 2024                  0.834605    
-    ## SeasonMarch 2025                    0.000654 ***
-    ## Treatmentcapsule:SeasonOctober 2024 0.928551    
-    ## Treatmentcontrol:SeasonOctober 2024 0.594687    
-    ## Treatmentcapsule:SeasonMarch 2025   0.677321    
-    ## Treatmentcontrol:SeasonMarch 2025   0.624329    
+    ## Treatmentcapsule                       0.523    
+    ## Treatmentcontrol                       0.263    
+    ## SeasonOctober 2024                     0.939    
+    ## SeasonMarch 2025                    2.82e-06 ***
+    ## Treatmentcapsule:SeasonOctober 2024    0.994    
+    ## Treatmentcontrol:SeasonOctober 2024    0.496    
+    ## Treatmentcapsule:SeasonMarch 2025      0.430    
+    ## Treatmentcontrol:SeasonMarch 2025      0.371    
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
     ## Correlation of Fixed Effects:
     ##                 (Intr) Trtmntcp Trtmntcn SO2024 SM2025 Trtmntcp:SO2024
-    ## Tretmntcpsl     -0.586                                                
-    ## Trtmntcntrl     -0.586  0.500                                         
-    ## SsnOctb2024     -0.586  0.500    0.500                                
-    ## SsnMrch2025     -0.586  0.500    0.500    0.500                       
-    ## Trtmntcp:SO2024  0.414 -0.707   -0.354   -0.707 -0.354                
-    ## Trtmntcn:SO2024  0.414 -0.354   -0.707   -0.707 -0.354  0.500         
-    ## Trtmntcp:SM2025  0.414 -0.707   -0.354   -0.354 -0.707  0.500         
-    ## Trtmntcn:SM2025  0.414 -0.354   -0.707   -0.354 -0.707  0.250         
+    ## Tretmntcpsl     -0.629                                                
+    ## Trtmntcntrl     -0.629  0.500                                         
+    ## SsnOctb2024     -0.629  0.500    0.500                                
+    ## SsnMrch2025     -0.629  0.500    0.500    0.500                       
+    ## Trtmntcp:SO2024  0.445 -0.707   -0.354   -0.707 -0.354                
+    ## Trtmntcn:SO2024  0.445 -0.354   -0.707   -0.707 -0.354  0.500         
+    ## Trtmntcp:SM2025  0.445 -0.707   -0.354   -0.354 -0.707  0.500         
+    ## Trtmntcn:SM2025  0.445 -0.354   -0.707   -0.354 -0.707  0.250         
     ##                 Trtmntcn:SO2024 Trtmntcp:SM2025
     ## Tretmntcpsl                                    
     ## Trtmntcntrl                                    
@@ -1012,7 +1022,7 @@ summary(LC_mod3)
 AIC(LC_mod3)
 ```
 
-    ## [1] 31.59696
+    ## [1] 6.098283
 
 ``` r
 ## post-hoc tests
@@ -1024,13 +1034,12 @@ plot(LC_mod3) ## a little weird but look okay
 
 ``` r
 qqnorm(resid(LC_mod3))
-qqline(resid(LC_mod3), col = "hotpink") ## I think the fit here is worse than in the un-transformed model
+qqline(resid(LC_mod3), col = "hotpink") ## Fit here is better 
 ```
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/Light%20Cyano%20model-6.png)<!-- -->
 
-In Helen’s analysis, Asin fit better –\> I’m not seeing that, and it
-also alters the significance of treatment variables.
+Asin fits better.
 
 ``` r
 data <- data %>%
@@ -1046,166 +1055,310 @@ data %>%
   print()
 ```
 
-    ##   lc_diff_detail
-    ## 1     100 → 89.8
-    ## 2  86.96 → 83.33
-    ## 3   89.43 → 89.8
+    ##    lc_diff_detail
+    ## 1      95.83 → 92
+    ## 2      84 → 80.77
+    ## 3      95.83 → 92
+    ## 4   84.62 → 81.48
+    ## 5   98.11 → 94.55
+    ## 6        100 → 96
+    ## 7     100 → 91.67
+    ## 8   84.62 → 75.86
+    ## 9   84.44 → 77.55
+    ## 10     86.96 → 80
+    ## 11  70.83 → 65.38
+    ## 12  89.43 → 82.71
+    ## 13  80.85 → 74.51
+    ## 14     32 → 30.77
+    ## 15    100 → 95.83
+    ## 16  96.55 → 93.33
+    ## 17       100 → 88
+    ## 18     83.33 → 80
+    ## 19     86.96 → 80
+    ## 20     82.61 → 76
+    ## 21     90.91 → 80
+    ## 22     83.33 → 80
+    ## 23      87.5 → 84
+    ## 24   87.5 → 80.77
+    ## 25  85.71 → 82.35
+    ## 26  77.55 → 74.51
+    ## 27     95.83 → 92
+    ## 28  61.22 → 58.82
+    ## 29     94.74 → 72
+    ## 30     94.12 → 64
+    ## 31        80 → 48
+    ## 32        85 → 68
+    ## 33       100 → 48
+    ## 34     95.24 → 80
+    ## 35     73.91 → 68
+    ## 36     76.19 → 64
+    ## 37     83.33 → 80
+    ## 38     77.27 → 68
+    ## 39     65.22 → 60
+    ## 40     45.83 → 44
+    ## 41     58.33 → 56
+    ## 42     36.36 → 32
+    ## 43     39.13 → 36
+    ## 44        50 → 48
+    ## 45        50 → 48
+    ## 46     21.05 → 16
+    ## 47     20.83 → 20
+    ## 48     33.33 → 32
+    ## 49     20.83 → 20
 
 There are a few places where there were errors in the pre-calculated
 “total cover” columns in excel that have been rectified in my script.
 Keep going with the columns calculated in-script (errors corrected).
 
-***LC_mod1 is thus the best fitting model***
+***LC_mod3 is thus the best fitting model***
 
 Get estimated marginal means and differences between treatments for
-LC_mod1.
+LC_mod3.
 
 ``` r
-anova(LC_mod1)
+anova(LC_mod3)
 ```
 
     ## Type III Analysis of Variance Table with Satterthwaite's method
-    ##                   Sum Sq Mean Sq NumDF  DenDF F value   Pr(>F)    
-    ## Treatment         1691.0   845.5     2 71.999  3.5059  0.03524 *  
-    ## Season           10138.1  5069.1     2 71.999 21.0190 6.46e-08 ***
-    ## Treatment:Season   466.2   116.5     4 71.999  0.4832  0.74795    
+    ##                   Sum Sq Mean Sq NumDF DenDF F value    Pr(>F)    
+    ## Treatment        0.11065 0.05533     2    72  1.7006    0.1898    
+    ## Season           2.18526 1.09263     2    72 33.5864 4.966e-11 ***
+    ## Treatment:Season 0.08897 0.02224     4    72  0.6837    0.6055    
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
 ``` r
-#### estimate marginal means for each Season ####
+#### Model-scale estimates ####
 
-emm_season <- emmeans(LC_mod1, ~ Season)
+## treatment only 
+
+trt.emm.tran <- emmeans(LC_mod3, ~Treatment)
 ```
 
     ## NOTE: Results may be misleading due to involvement in interactions
 
 ``` r
-## Tukey-adjusted pairwise comparisons
-
-pairs(emm_season, adjust = "tukey")
+pairs(trt.emm.tran, type = "tukey")
 ```
 
-    ##  contrast                  estimate   SE df t.ratio p.value
-    ##  March 2024 - October 2024     1.14 4.01 54   0.285  0.9561
-    ##  March 2024 - March 2025      23.07 4.01 54   5.752  <.0001
-    ##  October 2024 - March 2025    21.92 4.01 54   5.467  <.0001
+    ##  contrast            estimate     SE df t.ratio p.value
+    ##  broadcast - capsule   0.0218 0.0466 72   0.469  0.8862
+    ##  broadcast - control   0.0829 0.0466 72   1.779  0.1839
+    ##  capsule - control     0.0610 0.0466 72   1.310  0.3941
+    ## 
+    ## Results are averaged over the levels of: Season 
+    ## Degrees-of-freedom method: kenward-roger 
+    ## P value adjustment: tukey method for comparing a family of 3 estimates
+
+``` r
+## season-only 
+
+trt.szn.tran <- emmeans(LC_mod3, ~Season)
+```
+
+    ## NOTE: Results may be misleading due to involvement in interactions
+
+``` r
+pairs(trt.szn.tran, type = "tukey")
+```
+
+    ##  contrast                  estimate     SE df t.ratio p.value
+    ##  March 2024 - October 2024   0.0325 0.0466 72   0.699  0.7651
+    ##  March 2024 - March 2025     0.3456 0.0466 72   7.421  <.0001
+    ##  October 2024 - March 2025   0.3131 0.0466 72   6.723  <.0001
     ## 
     ## Results are averaged over the levels of: Treatment 
     ## Degrees-of-freedom method: kenward-roger 
     ## P value adjustment: tukey method for comparing a family of 3 estimates
 
 ``` r
-cld(emm_season, Letters = letters)
+## all 
+
+emm_combo.tran <- emmeans(LC_mod3, ~ Treatment*Season)
+
+#### Backtransformed estimates ####
+
+## create object describing what we did in the model 
+LC.rg <- ref_grid(LC_mod3, tran = "asin.sqrt")
+
+## Backtransformed Emmeans for just Treatments
+
+trt.emm <- emmeans(LC.rg, ~Treatment, type = "response") 
 ```
 
-    ##  Season       emmean   SE df lower.CL upper.CL .group
-    ##  March 2025     59.2 4.55 16     49.6     68.9  a    
-    ##  October 2024   81.1 4.55 16     71.5     90.8   b   
-    ##  March 2024     82.3 4.55 16     72.6     91.9   b   
-    ## 
-    ## Results are averaged over the levels of: Treatment 
-    ## Degrees-of-freedom method: kenward-roger 
-    ## Confidence level used: 0.95 
-    ## P value adjustment: tukey method for comparing a family of 3 estimates 
-    ## significance level used: alpha = 0.05 
-    ## NOTE: If two or more means share the same grouping symbol,
-    ##       then we cannot show them to be different.
-    ##       But we also did not show them to be the same.
+    ## NOTE: Results may be misleading due to involvement in interactions
 
 ``` r
-#### estimate marginal means for treatment*season interaction ####
-
-emm_combo <- emmeans(LC_mod1, ~ Treatment * Season)
-
-## tukey-adjusted pairwise comparisons
-pairs(emm_combo, adjust = "tukey")
+regrid(trt.emm, type = "response") ## back-transform using regrid
 ```
 
-    ##  contrast                                      estimate   SE   df t.ratio
-    ##  broadcast March 2024 - capsule March 2024         5.01 6.95 69.4   0.721
-    ##  broadcast March 2024 - control March 2024        14.51 6.95 69.4   2.090
-    ##  broadcast March 2024 - broadcast October 2024     2.00 6.95 54.0   0.289
-    ##  broadcast March 2024 - capsule October 2024       5.26 6.95 69.4   0.757
-    ##  broadcast March 2024 - control October 2024      15.69 6.95 69.4   2.260
-    ##  broadcast March 2024 - broadcast March 2025      27.92 6.95 54.0   4.019
-    ##  broadcast March 2024 - capsule March 2025        29.86 6.95 69.4   4.299
-    ##  broadcast March 2024 - control March 2025        30.95 6.95 69.4   4.456
-    ##  capsule March 2024 - control March 2024           9.51 6.95 69.4   1.369
-    ##  capsule March 2024 - broadcast October 2024      -3.01 6.95 69.4  -0.433
-    ##  capsule March 2024 - capsule October 2024         0.25 6.95 54.0   0.036
-    ##  capsule March 2024 - control October 2024        10.68 6.95 69.4   1.538
-    ##  capsule March 2024 - broadcast March 2025        22.91 6.95 69.4   3.298
-    ##  capsule March 2024 - capsule March 2025          24.85 6.95 54.0   3.578
-    ##  capsule March 2024 - control March 2025          25.94 6.95 69.4   3.734
-    ##  control March 2024 - broadcast October 2024     -12.51 6.95 69.4  -1.801
-    ##  control March 2024 - capsule October 2024        -9.25 6.95 69.4  -1.333
-    ##  control March 2024 - control October 2024         1.18 6.95 54.0   0.170
-    ##  control March 2024 - broadcast March 2025        13.40 6.95 69.4   1.930
-    ##  control March 2024 - capsule March 2025          15.34 6.95 69.4   2.209
-    ##  control March 2024 - control March 2025          16.43 6.95 54.0   2.366
-    ##  broadcast October 2024 - capsule October 2024     3.26 6.95 69.4   0.469
-    ##  broadcast October 2024 - control October 2024    13.69 6.95 69.4   1.971
-    ##  broadcast October 2024 - broadcast March 2025    25.91 6.95 54.0   3.731
-    ##  broadcast October 2024 - capsule March 2025      27.85 6.95 69.4   4.011
-    ##  broadcast October 2024 - control March 2025      28.94 6.95 69.4   4.167
-    ##  capsule October 2024 - control October 2024      10.43 6.95 69.4   1.502
-    ##  capsule October 2024 - broadcast March 2025      22.66 6.95 69.4   3.262
-    ##  capsule October 2024 - capsule March 2025        24.60 6.95 54.0   3.542
-    ##  capsule October 2024 - control March 2025        25.69 6.95 69.4   3.698
-    ##  control October 2024 - broadcast March 2025      12.22 6.95 69.4   1.760
-    ##  control October 2024 - capsule March 2025        14.16 6.95 69.4   2.040
-    ##  control October 2024 - control March 2025        15.25 6.95 54.0   2.196
-    ##  broadcast March 2025 - capsule March 2025         1.94 6.95 69.4   0.280
-    ##  broadcast March 2025 - control March 2025         3.03 6.95 69.4   0.436
-    ##  capsule March 2025 - control March 2025           1.09 6.95 69.4   0.156
+    ##  Treatment emmean     SE   df lower.CL upper.CL
+    ##  broadcast  0.756 0.0379 21.8    0.678    0.835
+    ##  capsule    0.737 0.0388 21.8    0.657    0.818
+    ##  control    0.682 0.0411 21.8    0.597    0.767
+    ## 
+    ## Results are averaged over the levels of: Season 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## Confidence level used: 0.95
+
+``` r
+pairs(regrid(trt.emm, type = "response")) ## get back-transformed pairs; multiply by 100 for percentages
+```
+
+    ##  contrast            estimate     SE   df t.ratio p.value
+    ##  broadcast - capsule   0.0190 0.0405 21.8   0.469  0.8866
+    ##  broadcast - control   0.0743 0.0418 21.8   1.779  0.1999
+    ##  capsule - control     0.0554 0.0422 21.8   1.311  0.4045
+    ## 
+    ## Results are averaged over the levels of: Season 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## P value adjustment: tukey method for comparing a family of 3 estimates
+
+``` r
+## emmeans for just season 
+
+szn.emm <- emmeans(LC.rg, ~Season, type = "response")
+```
+
+    ## NOTE: Results may be misleading due to involvement in interactions
+
+``` r
+regrid(szn.emm, type = "response")
+```
+
+    ##  Season       emmean     SE   df lower.CL upper.CL
+    ##  March 2024    0.830 0.0332 21.8    0.761    0.899
+    ##  October 2024  0.805 0.0350 21.8    0.732    0.877
+    ##  March 2025    0.515 0.0441 21.8    0.423    0.606
+    ## 
+    ## Results are averaged over the levels of: Treatment 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## Confidence level used: 0.95
+
+``` r
+pairs(regrid(szn.emm, type = "response"))
+```
+
+    ##  contrast                  estimate     SE   df t.ratio p.value
+    ##  March 2024 - October 2024   0.0251 0.0360 21.8   0.698  0.7670
+    ##  March 2024 - March 2025     0.3153 0.0418 21.8   7.538  <.0001
+    ##  October 2024 - March 2025   0.2901 0.0425 21.8   6.835  <.0001
+    ## 
+    ## Results are averaged over the levels of: Treatment 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## P value adjustment: tukey method for comparing a family of 3 estimates
+
+``` r
+## calculate estimated marginal means and pairwise comparisons using the ref_grid above
+
+LC.mod3_emm <- emmeans(LC.rg, ~ Treatment*Season, type = "response")
+
+regrid(LC.mod3_emm, type = "response")
+```
+
+    ##  Treatment Season       emmean     SE df lower.CL upper.CL
+    ##  broadcast March 2024    0.864 0.0440 60    0.776    0.952
+    ##  capsule   March 2024    0.827 0.0486 60    0.730    0.924
+    ##  control   March 2024    0.796 0.0517 60    0.692    0.899
+    ##  broadcast October 2024  0.860 0.0446 60    0.771    0.949
+    ##  capsule   October 2024  0.821 0.0492 60    0.723    0.920
+    ##  control   October 2024  0.724 0.0573 60    0.609    0.839
+    ##  broadcast March 2025    0.498 0.0642 60    0.369    0.626
+    ##  capsule   March 2025    0.536 0.0640 60    0.408    0.664
+    ##  control   March 2025    0.509 0.0641 60    0.381    0.638
+    ## 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## Confidence level used: 0.95
+
+``` r
+pairs(regrid(LC.mod3_emm, type = "response"))
+```
+
+    ##  contrast                                      estimate     SE df t.ratio
+    ##  broadcast March 2024 - capsule March 2024      0.03733 0.0583 60   0.640
+    ##  broadcast March 2024 - control March 2024      0.06810 0.0605 60   1.126
+    ##  broadcast March 2024 - broadcast October 2024  0.00427 0.0557 60   0.077
+    ##  broadcast March 2024 - capsule October 2024    0.04272 0.0587 60   0.728
+    ##  broadcast March 2024 - control October 2024    0.13996 0.0645 60   2.168
+    ##  broadcast March 2024 - broadcast March 2025    0.36634 0.0698 60   5.251
+    ##  broadcast March 2024 - capsule March 2025      0.32755 0.0696 60   4.704
+    ##  broadcast March 2024 - control March 2025      0.35463 0.0698 60   5.084
+    ##  capsule March 2024 - control March 2024        0.03077 0.0631 60   0.488
+    ##  capsule March 2024 - broadcast October 2024   -0.03306 0.0586 60  -0.564
+    ##  capsule March 2024 - capsule October 2024      0.00538 0.0614 60   0.088
+    ##  capsule March 2024 - control October 2024      0.10262 0.0669 60   1.533
+    ##  capsule March 2024 - broadcast March 2025      0.32900 0.0719 60   4.576
+    ##  capsule March 2024 - capsule March 2025        0.29022 0.0718 60   4.044
+    ##  capsule March 2024 - control March 2025        0.31730 0.0719 60   4.414
+    ##  control March 2024 - broadcast October 2024   -0.06383 0.0608 60  -1.050
+    ##  control March 2024 - capsule October 2024     -0.02538 0.0634 60  -0.400
+    ##  control March 2024 - control October 2024      0.07186 0.0687 60   1.046
+    ##  control March 2024 - broadcast March 2025      0.29824 0.0735 60   4.059
+    ##  control March 2024 - capsule March 2025        0.25945 0.0734 60   3.537
+    ##  control March 2024 - control March 2025        0.28653 0.0735 60   3.900
+    ##  broadcast October 2024 - capsule October 2024  0.03844 0.0590 60   0.651
+    ##  broadcast October 2024 - control October 2024  0.13568 0.0648 60   2.093
+    ##  broadcast October 2024 - broadcast March 2025  0.36206 0.0700 60   5.171
+    ##  broadcast October 2024 - capsule March 2025    0.32327 0.0699 60   4.626
+    ##  broadcast October 2024 - control March 2025    0.35036 0.0700 60   5.004
+    ##  capsule October 2024 - control October 2024    0.09724 0.0673 60   1.446
+    ##  capsule October 2024 - broadcast March 2025    0.32362 0.0722 60   4.483
+    ##  capsule October 2024 - capsule March 2025      0.28483 0.0721 60   3.953
+    ##  capsule October 2024 - control March 2025      0.31192 0.0722 60   4.322
+    ##  control October 2024 - broadcast March 2025    0.22638 0.0766 60   2.957
+    ##  control October 2024 - capsule March 2025      0.18759 0.0765 60   2.454
+    ##  control October 2024 - control March 2025      0.21468 0.0766 60   2.804
+    ##  broadcast March 2025 - capsule March 2025     -0.03879 0.0806 60  -0.482
+    ##  broadcast March 2025 - control March 2025     -0.01170 0.0807 60  -0.145
+    ##  capsule March 2025 - control March 2025        0.02709 0.0805 60   0.336
     ##  p.value
-    ##   0.9983
-    ##   0.4884
+    ##   0.9993
+    ##   0.9678
     ##   1.0000
-    ##   0.9976
-    ##   0.3804
-    ##   0.0053
-    ##   0.0017
-    ##   0.0010
-    ##   0.9056
-    ##   1.0000
-    ##   1.0000
-    ##   0.8334
-    ##   0.0386
-    ##   0.0196
-    ##   0.0108
-    ##   0.6811
-    ##   0.9179
-    ##   1.0000
-    ##   0.5962
-    ##   0.4114
-    ##   0.3233
+    ##   0.9982
+    ##   0.4389
+    ##   0.0001
+    ##   0.0005
+    ##   0.0001
     ##   0.9999
-    ##   0.5681
-    ##   0.0126
-    ##   0.0045
-    ##   0.0027
-    ##   0.8507
-    ##   0.0425
-    ##   0.0217
-    ##   0.0121
-    ##   0.7077
-    ##   0.5220
-    ##   0.4229
+    ##   0.9997
     ##   1.0000
+    ##   0.8353
+    ##   0.0008
+    ##   0.0045
+    ##   0.0013
+    ##   0.9789
+    ##   1.0000
+    ##   0.9794
+    ##   0.0043
+    ##   0.0209
+    ##   0.0071
+    ##   0.9992
+    ##   0.4878
+    ##   0.0001
+    ##   0.0007
+    ##   0.0002
+    ##   0.8751
+    ##   0.0011
+    ##   0.0060
+    ##   0.0018
+    ##   0.0958
+    ##   0.2754
+    ##   0.1358
+    ##   0.9999
     ##   1.0000
     ##   1.0000
     ## 
-    ## Degrees-of-freedom method: kenward-roger 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
     ## P value adjustment: tukey method for comparing a family of 9 estimates
 
 ``` r
-## generate cld for figures
-LC.mod1_cld <- cld(emm_combo, Letters = letters)
+#### generate cld for figures #### 
+
+LC.mod3_cld <- cld(emm_combo.tran, Letters = letters)
 
 # cleanup by removing the spaces in front of letters
-LC.mod1_cld$.group <- trimws(LC.mod1_cld$.group)
+LC.mod3_cld$.group <- trimws(LC.mod3_cld$.group)
 ```
 
 # 05.b Plot Raw Data w cld letters imported
@@ -1229,7 +1382,7 @@ lc_sum <- lc_sum %>%
 
 lc_sum <- lc_sum %>%
   left_join(
-    LC.mod1_cld %>% 
+    LC.mod3_cld %>% 
       dplyr::select(Treatment, Season, .group),
     by = c("Treatment", "Season")
   )
@@ -1301,10 +1454,40 @@ data %>%
   print()
 ```
 
-    ##   lsbc_diff_detail
-    ## 1     11.36 → 10.2
-    ## 2    17.39 → 16.67
-    ## 3     10.16 → 10.2
+    ##    lsbc_diff_detail
+    ## 1          4.17 → 4
+    ## 2        16 → 15.38
+    ## 3          4.17 → 4
+    ## 4     15.38 → 14.81
+    ## 5       1.89 → 1.82
+    ## 6     11.36 → 10.42
+    ## 7     15.38 → 13.79
+    ## 8      11.11 → 10.2
+    ## 9        17.39 → 16
+    ## 10    29.17 → 26.92
+    ## 11      10.16 → 9.4
+    ## 12    19.15 → 17.65
+    ## 13       68 → 65.38
+    ## 14      3.45 → 3.33
+    ## 15        12.5 → 12
+    ## 16       13.04 → 12
+    ## 17         4.55 → 4
+    ## 18       16.67 → 16
+    ## 19        12.5 → 12
+    ## 20      8.33 → 7.69
+    ## 21    14.29 → 13.73
+    ## 22      2.04 → 1.96
+    ## 23      6.12 → 5.88
+    ## 24       26.09 → 24
+    ## 25       13.64 → 12
+    ## 26       13.04 → 12
+    ## 27         8.33 → 8
+    ## 28          25 → 24
+    ## 29       31.82 → 28
+    ## 30       26.09 → 24
+    ## 31          25 → 24
+    ## 32         8.33 → 8
+    ## 33       16.67 → 16
 
 Slightly different values between the cleaned and uncleaned data.
 
@@ -1322,53 +1505,53 @@ summary(LSBC.mod1)
     ## Formula: lsbc_cover ~ Treatment * Season + (1 | Block/plot_fixed)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 648.6
+    ## REML criterion at convergence: 645.3
     ## 
     ## Scaled residuals: 
     ##      Min       1Q   Median       3Q      Max 
-    ## -1.68987 -0.43117 -0.02162  0.40200  2.85279 
+    ## -1.68257 -0.47718 -0.00566  0.40430  2.74463 
     ## 
     ## Random effects:
     ##  Groups           Name        Variance Std.Dev.
-    ##  plot_fixed:Block (Intercept) 38.66    6.217   
-    ##  Block            (Intercept) 42.25    6.500   
-    ##  Residual                     92.49    9.617   
+    ##  plot_fixed:Block (Intercept) 37.92    6.158   
+    ##  Block            (Intercept) 40.17    6.338   
+    ##  Residual                     88.57    9.411   
     ## Number of obs: 90, groups:  plot_fixed:Block, 30; Block, 10
     ## 
     ## Fixed effects:
-    ##                                     Estimate Std. Error      df t value
-    ## (Intercept)                           10.818      4.164  45.210   2.598
-    ## Treatmentcapsule                       4.950      5.121  50.789   0.966
-    ## Treatmentcontrol                      14.115      5.121  50.789   2.756
-    ## SeasonOctober 2024                    -2.463      4.301  54.000  -0.573
-    ## SeasonMarch 2025                       0.401      4.301  54.000   0.093
-    ## Treatmentcapsule:SeasonOctober 2024   -2.179      6.082  54.000  -0.358
-    ## Treatmentcontrol:SeasonOctober 2024  -10.880      6.082  54.000  -1.789
-    ## Treatmentcapsule:SeasonMarch 2025      0.380      6.082  54.000   0.062
-    ## Treatmentcontrol:SeasonMarch 2025    -20.500      6.082  54.000  -3.370
+    ##                                       Estimate Std. Error         df t value
+    ## (Intercept)                          10.401551   4.082345  45.309272   2.548
+    ## Treatmentcapsule                      5.076172   5.029605  50.429928   1.009
+    ## Treatmentcontrol                     14.055199   5.029605  50.429928   2.794
+    ## SeasonOctober 2024                   -2.276061   4.208700  53.999942  -0.541
+    ## SeasonMarch 2025                     -0.001551   4.208700  53.999942   0.000
+    ## Treatmentcapsule:SeasonOctober 2024  -2.260486   5.952001  53.999942  -0.380
+    ## Treatmentcontrol:SeasonOctober 2024 -10.654897   5.952001  53.999942  -1.790
+    ## Treatmentcapsule:SeasonMarch 2025     0.523828   5.952001  53.999942   0.088
+    ## Treatmentcontrol:SeasonMarch 2025   -19.655199   5.952001  53.999942  -3.302
     ##                                     Pr(>|t|)   
-    ## (Intercept)                          0.01262 * 
-    ## Treatmentcapsule                     0.33838   
-    ## Treatmentcontrol                     0.00810 **
-    ## SeasonOctober 2024                   0.56921   
-    ## SeasonMarch 2025                     0.92607   
-    ## Treatmentcapsule:SeasonOctober 2024  0.72162   
-    ## Treatmentcontrol:SeasonOctober 2024  0.07927 . 
-    ## Treatmentcapsule:SeasonMarch 2025    0.95041   
-    ## Treatmentcontrol:SeasonMarch 2025    0.00139 **
+    ## (Intercept)                          0.01430 * 
+    ## Treatmentcapsule                     0.31767   
+    ## Treatmentcontrol                     0.00733 **
+    ## SeasonOctober 2024                   0.59087   
+    ## SeasonMarch 2025                     0.99971   
+    ## Treatmentcapsule:SeasonOctober 2024  0.70559   
+    ## Treatmentcontrol:SeasonOctober 2024  0.07904 . 
+    ## Treatmentcapsule:SeasonMarch 2025    0.93020   
+    ## Treatmentcontrol:SeasonMarch 2025    0.00171 **
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
     ## Correlation of Fixed Effects:
     ##                 (Intr) Trtmntcp Trtmntcn SO2024 SM2025 Trtmntcp:SO2024
-    ## Tretmntcpsl     -0.615                                                
-    ## Trtmntcntrl     -0.615  0.500                                         
-    ## SsnOctb2024     -0.516  0.420    0.420                                
-    ## SsnMrch2025     -0.516  0.420    0.420    0.500                       
-    ## Trtmntcp:SO2024  0.365 -0.594   -0.297   -0.707 -0.354                
-    ## Trtmntcn:SO2024  0.365 -0.297   -0.594   -0.707 -0.354  0.500         
-    ## Trtmntcp:SM2025  0.365 -0.594   -0.297   -0.354 -0.707  0.500         
-    ## Trtmntcn:SM2025  0.365 -0.297   -0.594   -0.354 -0.707  0.250         
+    ## Tretmntcpsl     -0.616                                                
+    ## Trtmntcntrl     -0.616  0.500                                         
+    ## SsnOctb2024     -0.515  0.418    0.418                                
+    ## SsnMrch2025     -0.515  0.418    0.418    0.500                       
+    ## Trtmntcp:SO2024  0.364 -0.592   -0.296   -0.707 -0.354                
+    ## Trtmntcn:SO2024  0.364 -0.296   -0.592   -0.707 -0.354  0.500         
+    ## Trtmntcp:SM2025  0.364 -0.592   -0.296   -0.354 -0.707  0.500         
+    ## Trtmntcn:SM2025  0.364 -0.296   -0.592   -0.354 -0.707  0.250         
     ##                 Trtmntcn:SO2024 Trtmntcp:SM2025
     ## Tretmntcpsl                                    
     ## Trtmntcntrl                                    
@@ -1382,7 +1565,7 @@ summary(LSBC.mod1)
 ``` r
 ## post-hoc tests
 
-plot(LSBC.mod1)
+plot(LSBC.mod1) ## weird
 ```
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/LSBC%20Model-1.png)<!-- -->
@@ -1408,40 +1591,40 @@ summary(LSBC.mod2)
     ## Formula: sqrt(lsbc_cover) ~ Treatment * Season + (1 | Block/plot_fixed)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 344.3
+    ## REML criterion at convergence: 342.6
     ## 
     ## Scaled residuals: 
     ##      Min       1Q   Median       3Q      Max 
-    ## -1.71749 -0.53938  0.07769  0.49845  1.79908 
+    ## -1.70881 -0.52391  0.06598  0.48614  1.83153 
     ## 
     ## Random effects:
     ##  Groups           Name        Variance Std.Dev.
-    ##  plot_fixed:Block (Intercept) 0.9526   0.976   
-    ##  Block            (Intercept) 1.5485   1.244   
-    ##  Residual                     2.0466   1.431   
+    ##  plot_fixed:Block (Intercept) 0.9235   0.961   
+    ##  Block            (Intercept) 1.5098   1.229   
+    ##  Residual                     2.0078   1.417   
     ## Number of obs: 90, groups:  plot_fixed:Block, 30; Block, 10
     ## 
     ## Fixed effects:
-    ##                                     Estimate Std. Error       df t value
-    ## (Intercept)                          2.95345    0.67436 35.20825   4.380
-    ## Treatmentcapsule                     0.87330    0.77449 49.16724   1.128
-    ## Treatmentcontrol                     0.93710    0.77449 49.16724   1.210
-    ## SeasonOctober 2024                  -0.70277    0.63978 54.00000  -1.098
-    ## SeasonMarch 2025                    -0.41283    0.63978 54.00000  -0.645
-    ## Treatmentcapsule:SeasonOctober 2024  0.15058    0.90478 54.00000   0.166
-    ## Treatmentcontrol:SeasonOctober 2024 -1.11173    0.90478 54.00000  -1.229
-    ## Treatmentcapsule:SeasonMarch 2025   -0.03264    0.90478 54.00000  -0.036
-    ## Treatmentcontrol:SeasonMarch 2025   -2.11258    0.90478 54.00000  -2.335
+    ##                                      Estimate Std. Error        df t value
+    ## (Intercept)                          2.896079   0.666410 35.311669   4.346
+    ## Treatmentcapsule                     0.888804   0.765666 49.349320   1.161
+    ## Treatmentcontrol                     0.957461   0.765666 49.349320   1.250
+    ## SeasonOctober 2024                  -0.678369   0.633683 54.000003  -1.071
+    ## SeasonMarch 2025                    -0.450723   0.633683 54.000003  -0.711
+    ## Treatmentcapsule:SeasonOctober 2024  0.135310   0.896163 54.000003   0.151
+    ## Treatmentcontrol:SeasonOctober 2024 -1.110443   0.896163 54.000003  -1.239
+    ## Treatmentcapsule:SeasonMarch 2025   -0.006167   0.896163 54.000003  -0.007
+    ## Treatmentcontrol:SeasonMarch 2025   -2.043509   0.896163 54.000003  -2.280
     ##                                     Pr(>|t|)    
-    ## (Intercept)                         0.000102 ***
-    ## Treatmentcapsule                    0.264970    
-    ## Treatmentcontrol                    0.232078    
-    ## SeasonOctober 2024                  0.276875    
-    ## SeasonMarch 2025                    0.521478    
-    ## Treatmentcapsule:SeasonOctober 2024 0.868445    
-    ## Treatmentcontrol:SeasonOctober 2024 0.224501    
-    ## Treatmentcapsule:SeasonMarch 2025   0.971353    
-    ## Treatmentcontrol:SeasonMarch 2025   0.023295 *  
+    ## (Intercept)                         0.000112 ***
+    ## Treatmentcapsule                    0.251298    
+    ## Treatmentcontrol                    0.217016    
+    ## SeasonOctober 2024                  0.289148    
+    ## SeasonMarch 2025                    0.479976    
+    ## Treatmentcapsule:SeasonOctober 2024 0.880548    
+    ## Treatmentcontrol:SeasonOctober 2024 0.220664    
+    ## Treatmentcapsule:SeasonMarch 2025   0.994535    
+    ## Treatmentcontrol:SeasonMarch 2025   0.026564 *  
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
@@ -1449,12 +1632,12 @@ summary(LSBC.mod2)
     ##                 (Intr) Trtmntcp Trtmntcn SO2024 SM2025 Trtmntcp:SO2024
     ## Tretmntcpsl     -0.574                                                
     ## Trtmntcntrl     -0.574  0.500                                         
-    ## SsnOctb2024     -0.474  0.413    0.413                                
-    ## SsnMrch2025     -0.474  0.413    0.413    0.500                       
-    ## Trtmntcp:SO2024  0.335 -0.584   -0.292   -0.707 -0.354                
-    ## Trtmntcn:SO2024  0.335 -0.292   -0.584   -0.707 -0.354  0.500         
-    ## Trtmntcp:SM2025  0.335 -0.584   -0.292   -0.354 -0.707  0.500         
-    ## Trtmntcn:SM2025  0.335 -0.292   -0.584   -0.354 -0.707  0.250         
+    ## SsnOctb2024     -0.475  0.414    0.414                                
+    ## SsnMrch2025     -0.475  0.414    0.414    0.500                       
+    ## Trtmntcp:SO2024  0.336 -0.585   -0.293   -0.707 -0.354                
+    ## Trtmntcn:SO2024  0.336 -0.293   -0.585   -0.707 -0.354  0.500         
+    ## Trtmntcp:SM2025  0.336 -0.585   -0.293   -0.354 -0.707  0.500         
+    ## Trtmntcn:SM2025  0.336 -0.293   -0.585   -0.354 -0.707  0.250         
     ##                 Trtmntcn:SO2024 Trtmntcp:SM2025
     ## Tretmntcpsl                                    
     ## Trtmntcntrl                                    
@@ -1475,7 +1658,7 @@ plot(LSBC.mod2)
 
 ``` r
 qqnorm(resid(LSBC.mod2))
-qqline(resid(LSBC.mod2), col = "pink") ## fit is definitely better
+qqline(resid(LSBC.mod2), col = "pink") ## fit is slightly better
 ```
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/LSBC%20Model-4.png)<!-- -->
@@ -1496,39 +1679,39 @@ summary(LSBC.mod3)
     ## Formula: sqrt(lsbc_cover) ~ Treatment * Season + (1 | Block)
     ##    Data: data
     ## 
-    ## REML criterion at convergence: 350.1
+    ## REML criterion at convergence: 348.3
     ## 
     ## Scaled residuals: 
     ##      Min       1Q   Median       3Q      Max 
-    ## -2.11660 -0.65995 -0.04677  0.59750  1.98860 
+    ## -2.09838 -0.63726 -0.03904  0.57115  2.00510 
     ## 
     ## Random effects:
     ##  Groups   Name        Variance Std.Dev.
-    ##  Block    (Intercept) 1.787    1.337   
-    ##  Residual             2.761    1.662   
+    ##  Block    (Intercept) 1.741    1.319   
+    ##  Residual             2.700    1.643   
     ## Number of obs: 90, groups:  Block, 10
     ## 
     ## Fixed effects:
-    ##                                     Estimate Std. Error       df t value
-    ## (Intercept)                          2.95345    0.67436 36.24520   4.380
-    ## Treatmentcapsule                     0.87330    0.74310 72.00000   1.175
-    ## Treatmentcontrol                     0.93710    0.74310 72.00000   1.261
-    ## SeasonOctober 2024                  -0.70277    0.74310 72.00000  -0.946
-    ## SeasonMarch 2025                    -0.41283    0.74310 72.00000  -0.556
-    ## Treatmentcapsule:SeasonOctober 2024  0.15058    1.05091 72.00000   0.143
-    ## Treatmentcontrol:SeasonOctober 2024 -1.11173    1.05091 72.00000  -1.058
-    ## Treatmentcapsule:SeasonMarch 2025   -0.03264    1.05091 72.00000  -0.031
-    ## Treatmentcontrol:SeasonMarch 2025   -2.11258    1.05091 72.00000  -2.010
+    ##                                      Estimate Std. Error        df t value
+    ## (Intercept)                          2.896079   0.666410 36.339128   4.346
+    ## Treatmentcapsule                     0.888804   0.734896 72.000000   1.209
+    ## Treatmentcontrol                     0.957461   0.734896 72.000000   1.303
+    ## SeasonOctober 2024                  -0.678369   0.734896 72.000000  -0.923
+    ## SeasonMarch 2025                    -0.450723   0.734896 72.000000  -0.613
+    ## Treatmentcapsule:SeasonOctober 2024  0.135310   1.039300 72.000000   0.130
+    ## Treatmentcontrol:SeasonOctober 2024 -1.110443   1.039300 72.000000  -1.068
+    ## Treatmentcapsule:SeasonMarch 2025   -0.006167   1.039300 72.000000  -0.006
+    ## Treatmentcontrol:SeasonMarch 2025   -2.043509   1.039300 72.000000  -1.966
     ##                                     Pr(>|t|)    
-    ## (Intercept)                         9.71e-05 ***
-    ## Treatmentcapsule                      0.2438    
-    ## Treatmentcontrol                      0.2114    
-    ## SeasonOctober 2024                    0.3475    
-    ## SeasonMarch 2025                      0.5802    
-    ## Treatmentcapsule:SeasonOctober 2024   0.8865    
-    ## Treatmentcontrol:SeasonOctober 2024   0.2936    
-    ## Treatmentcapsule:SeasonMarch 2025     0.9753    
-    ## Treatmentcontrol:SeasonMarch 2025     0.0482 *  
+    ## (Intercept)                         0.000107 ***
+    ## Treatmentcapsule                    0.230455    
+    ## Treatmentcontrol                    0.196777    
+    ## SeasonOctober 2024                  0.359048    
+    ## SeasonMarch 2025                    0.541601    
+    ## Treatmentcapsule:SeasonOctober 2024 0.896777    
+    ## Treatmentcontrol:SeasonOctober 2024 0.288885    
+    ## Treatmentcapsule:SeasonMarch 2025   0.995282    
+    ## Treatmentcontrol:SeasonMarch 2025   0.053127 .  
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
     ## 
@@ -1558,9 +1741,9 @@ anova(LSBC.mod3)
 
     ## Type III Analysis of Variance Table with Satterthwaite's method
     ##                  Sum Sq Mean Sq NumDF DenDF F value  Pr(>F)  
-    ## Treatment        19.549  9.7744     2    72  3.5402 0.03416 *
-    ## Season           23.300 11.6500     2    72  4.2195 0.01850 *
-    ## Treatment:Season 14.829  3.7072     4    72  1.3427 0.26250  
+    ## Treatment        19.292  9.6462     2    72  3.5722 0.03318 *
+    ## Season           23.097 11.5486     2    72  4.2767 0.01758 *
+    ## Treatment:Season 14.053  3.5131     4    72  1.3010 0.27785  
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
@@ -1574,13 +1757,14 @@ plot(LSBC.mod3)
 
 ``` r
 qqnorm(resid(LSBC.mod3))
-qqline(resid(LSBC.mod3), col = "pink")
+qqline(resid(LSBC.mod3), col = "pink") ## fit is better 
 ```
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/LSBC%20Model-6.png)<!-- -->
 
 Seems like sqrt is a better fitting model. Want to get back-transformed
 model estimates for that; Helen used just Block as random effect.
+Proceed with mod 3
 
 ``` r
 anova(LSBC.mod3)
@@ -1588,100 +1772,321 @@ anova(LSBC.mod3)
 
     ## Type III Analysis of Variance Table with Satterthwaite's method
     ##                  Sum Sq Mean Sq NumDF DenDF F value  Pr(>F)  
-    ## Treatment        19.549  9.7744     2    72  3.5402 0.03416 *
-    ## Season           23.300 11.6500     2    72  4.2195 0.01850 *
-    ## Treatment:Season 14.829  3.7072     4    72  1.3427 0.26250  
+    ## Treatment        19.292  9.6462     2    72  3.5722 0.03318 *
+    ## Season           23.097 11.5486     2    72  4.2767 0.01758 *
+    ## Treatment:Season 14.053  3.5131     4    72  1.3010 0.27785  
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
 ``` r
+#### Model-scale estimates ####
+
+## treatment only 
+
+emm_trt <- emmeans(LSBC.mod3, ~Treatment)
+```
+
+    ## NOTE: Results may be misleading due to involvement in interactions
+
+``` r
+pairs(emm_trt, type = "tukey")
+```
+
+    ##  contrast            estimate    SE df t.ratio p.value
+    ##  broadcast - capsule  -0.9319 0.424 72  -2.196  0.0786
+    ##  broadcast - control   0.0939 0.424 72   0.221  0.9734
+    ##  capsule - control     1.0257 0.424 72   2.417  0.0472
+    ## 
+    ## Results are averaged over the levels of: Season 
+    ## Note: contrasts are still on the sqrt scale 
+    ## Degrees-of-freedom method: kenward-roger 
+    ## P value adjustment: tukey method for comparing a family of 3 estimates
+
+``` r
+## season only 
+
+emm_szn <- emmeans(LSBC.mod3, ~Season)
+```
+
+    ## NOTE: Results may be misleading due to involvement in interactions
+
+``` r
+pairs(emm_szn, type = "tukey")
+```
+
+    ##  contrast                  estimate    SE df t.ratio p.value
+    ##  March 2024 - October 2024    1.003 0.424 72   2.365  0.0535
+    ##  March 2024 - March 2025      1.134 0.424 72   2.673  0.0249
+    ##  October 2024 - March 2025    0.131 0.424 72   0.308  0.9492
+    ## 
+    ## Results are averaged over the levels of: Treatment 
+    ## Note: contrasts are still on the sqrt scale 
+    ## Degrees-of-freedom method: kenward-roger 
+    ## P value adjustment: tukey method for comparing a family of 3 estimates
+
+``` r
+## all 
+
+emm_combo <- emmeans(LSBC.mod3, ~Treatment*Season)
+
+pairs(emm_combo)
+```
+
+    ##  contrast                                      estimate    SE df t.ratio
+    ##  broadcast March 2024 - capsule March 2024      -0.8888 0.735 72  -1.209
+    ##  broadcast March 2024 - control March 2024      -0.9575 0.735 72  -1.303
+    ##  broadcast March 2024 - broadcast October 2024   0.6784 0.735 72   0.923
+    ##  broadcast March 2024 - capsule October 2024    -0.3457 0.735 72  -0.470
+    ##  broadcast March 2024 - control October 2024     0.8314 0.735 72   1.131
+    ##  broadcast March 2024 - broadcast March 2025     0.4507 0.735 72   0.613
+    ##  broadcast March 2024 - capsule March 2025      -0.4319 0.735 72  -0.588
+    ##  broadcast March 2024 - control March 2025       1.5368 0.735 72   2.091
+    ##  capsule March 2024 - control March 2024        -0.0687 0.735 72  -0.093
+    ##  capsule March 2024 - broadcast October 2024     1.5672 0.735 72   2.133
+    ##  capsule March 2024 - capsule October 2024       0.5431 0.735 72   0.739
+    ##  capsule March 2024 - control October 2024       1.7202 0.735 72   2.341
+    ##  capsule March 2024 - broadcast March 2025       1.3395 0.735 72   1.823
+    ##  capsule March 2024 - capsule March 2025         0.4569 0.735 72   0.622
+    ##  capsule March 2024 - control March 2025         2.4256 0.735 72   3.301
+    ##  control March 2024 - broadcast October 2024     1.6358 0.735 72   2.226
+    ##  control March 2024 - capsule October 2024       0.6117 0.735 72   0.832
+    ##  control March 2024 - control October 2024       1.7888 0.735 72   2.434
+    ##  control March 2024 - broadcast March 2025       1.4082 0.735 72   1.916
+    ##  control March 2024 - capsule March 2025         0.5255 0.735 72   0.715
+    ##  control March 2024 - control March 2025         2.4942 0.735 72   3.394
+    ##  broadcast October 2024 - capsule October 2024  -1.0241 0.735 72  -1.394
+    ##  broadcast October 2024 - control October 2024   0.1530 0.735 72   0.208
+    ##  broadcast October 2024 - broadcast March 2025  -0.2276 0.735 72  -0.310
+    ##  broadcast October 2024 - capsule March 2025    -1.1103 0.735 72  -1.511
+    ##  broadcast October 2024 - control March 2025     0.8584 0.735 72   1.168
+    ##  capsule October 2024 - control October 2024     1.1771 0.735 72   1.602
+    ##  capsule October 2024 - broadcast March 2025     0.7965 0.735 72   1.084
+    ##  capsule October 2024 - capsule March 2025      -0.0862 0.735 72  -0.117
+    ##  capsule October 2024 - control March 2025       1.8825 0.735 72   2.562
+    ##  control October 2024 - broadcast March 2025    -0.3806 0.735 72  -0.518
+    ##  control October 2024 - capsule March 2025      -1.2633 0.735 72  -1.719
+    ##  control October 2024 - control March 2025       0.7054 0.735 72   0.960
+    ##  broadcast March 2025 - capsule March 2025      -0.8826 0.735 72  -1.201
+    ##  broadcast March 2025 - control March 2025       1.0860 0.735 72   1.478
+    ##  capsule March 2025 - control March 2025         1.9687 0.735 72   2.679
+    ##  p.value
+    ##   0.9519
+    ##   0.9273
+    ##   0.9909
+    ##   0.9999
+    ##   0.9674
+    ##   0.9995
+    ##   0.9996
+    ##   0.4874
+    ##   1.0000
+    ##   0.4602
+    ##   0.9980
+    ##   0.3325
+    ##   0.6672
+    ##   0.9994
+    ##   0.0379
+    ##   0.4006
+    ##   0.9955
+    ##   0.2821
+    ##   0.6051
+    ##   0.9984
+    ##   0.0292
+    ##   0.8967
+    ##   1.0000
+    ##   1.0000
+    ##   0.8469
+    ##   0.9606
+    ##   0.8007
+    ##   0.9748
+    ##   1.0000
+    ##   0.2213
+    ##   0.9999
+    ##   0.7330
+    ##   0.9883
+    ##   0.9537
+    ##   0.8620
+    ##   0.1740
+    ## 
+    ## Note: contrasts are still on the sqrt scale 
+    ## Degrees-of-freedom method: kenward-roger 
+    ## P value adjustment: tukey method for comparing a family of 9 estimates
+
+``` r
+#### Back-transformed estimates ####
+
 ## create object describing what we did in the model 
+
 LSBC.rg <- ref_grid(LSBC.mod3, tran = "sqrt")
 
+## Backtransformed Emmeans for just Treatments
+
+trt.emm <- emmeans(LSBC.rg, ~Treatment, type = "response") 
+```
+
+    ## NOTE: Results may be misleading due to involvement in interactions
+
+``` r
+regrid(trt.emm, type = "response") ## back-transform using regrid
+```
+
+    ##  Treatment response   SE   df lower.CL upper.CL
+    ##  broadcast     6.35 2.59 14.9    0.826     11.9
+    ##  capsule      11.91 3.55 14.9    4.348     19.5
+    ##  control       5.88 2.49 14.9    0.568     11.2
+    ## 
+    ## Results are averaged over the levels of: Season 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## Confidence level used: 0.95
+
+``` r
+pairs(regrid(trt.emm, type = "response")) ## get back-transformed pairs 
+```
+
+    ##  contrast            estimate   SE   df t.ratio p.value
+    ##  broadcast - capsule   -5.564 2.68 14.9  -2.077  0.1287
+    ##  broadcast - control    0.464 2.10 14.9   0.221  0.9735
+    ##  capsule - control      6.029 2.67 14.9   2.256  0.0940
+    ## 
+    ## Results are averaged over the levels of: Season 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## P value adjustment: tukey method for comparing a family of 3 estimates
+
+``` r
+## emmeans for just season 
+
+szn.emm <- emmeans(LSBC.rg, ~Season, type = "response")
+```
+
+    ## NOTE: Results may be misleading due to involvement in interactions
+
+``` r
+regrid(szn.emm, type = "response")
+```
+
+    ##  Season       response   SE   df lower.CL upper.CL
+    ##  March 2024      12.33 3.61 14.9    4.634     20.0
+    ##  October 2024     6.29 2.58 14.9    0.793     11.8
+    ##  March 2025       5.65 2.44 14.9    0.442     10.9
+    ## 
+    ## Results are averaged over the levels of: Treatment 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## Confidence level used: 0.95
+
+``` r
+pairs(regrid(szn.emm, type = "response"))
+```
+
+    ##  contrast                  estimate   SE   df t.ratio p.value
+    ##  March 2024 - October 2024    6.040 2.72 14.9   2.220  0.1003
+    ##  March 2024 - March 2025      6.678 2.71 14.9   2.460  0.0649
+    ##  October 2024 - March 2025    0.638 2.08 14.9   0.307  0.9495
+    ## 
+    ## Results are averaged over the levels of: Treatment 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## P value adjustment: tukey method for comparing a family of 3 estimates
+
+``` r
 ## calculate estimated marginal means and pairwise comparisons using the ref_grid above
 
 LSBC.mod3_emm <- emmeans(LSBC.rg, ~ Treatment*Season, type = "response")
 
-pairs(LSBC.mod3_emm, type = "tukey")
+regrid(LSBC.mod3_emm, type = "response")
 ```
 
-    ##  contrast                                      estimate    SE df t.ratio
-    ##  broadcast March 2024 - capsule March 2024      -0.8733 0.743 72  -1.175
-    ##  broadcast March 2024 - control March 2024      -0.9371 0.743 72  -1.261
-    ##  broadcast March 2024 - broadcast October 2024   0.7028 0.743 72   0.946
-    ##  broadcast March 2024 - capsule October 2024    -0.3211 0.743 72  -0.432
-    ##  broadcast March 2024 - control October 2024     0.8774 0.743 72   1.181
-    ##  broadcast March 2024 - broadcast March 2025     0.4128 0.743 72   0.556
-    ##  broadcast March 2024 - capsule March 2025      -0.4278 0.743 72  -0.576
-    ##  broadcast March 2024 - control March 2025       1.5883 0.743 72   2.137
-    ##  capsule March 2024 - control March 2024        -0.0638 0.743 72  -0.086
-    ##  capsule March 2024 - broadcast October 2024     1.5761 0.743 72   2.121
-    ##  capsule March 2024 - capsule October 2024       0.5522 0.743 72   0.743
-    ##  capsule March 2024 - control October 2024       1.7507 0.743 72   2.356
-    ##  capsule March 2024 - broadcast March 2025       1.2861 0.743 72   1.731
-    ##  capsule March 2024 - capsule March 2025         0.4455 0.743 72   0.599
-    ##  capsule March 2024 - control March 2025         2.4616 0.743 72   3.313
-    ##  control March 2024 - broadcast October 2024     1.6399 0.743 72   2.207
-    ##  control March 2024 - capsule October 2024       0.6160 0.743 72   0.829
-    ##  control March 2024 - control October 2024       1.8145 0.743 72   2.442
-    ##  control March 2024 - broadcast March 2025       1.3499 0.743 72   1.817
-    ##  control March 2024 - capsule March 2025         0.5093 0.743 72   0.685
-    ##  control March 2024 - control March 2025         2.5254 0.743 72   3.398
-    ##  broadcast October 2024 - capsule October 2024  -1.0239 0.743 72  -1.378
-    ##  broadcast October 2024 - control October 2024   0.1746 0.743 72   0.235
-    ##  broadcast October 2024 - broadcast March 2025  -0.2899 0.743 72  -0.390
-    ##  broadcast October 2024 - capsule March 2025    -1.1306 0.743 72  -1.521
-    ##  broadcast October 2024 - control March 2025     0.8855 0.743 72   1.192
-    ##  capsule October 2024 - control October 2024     1.1985 0.743 72   1.613
-    ##  capsule October 2024 - broadcast March 2025     0.7339 0.743 72   0.988
-    ##  capsule October 2024 - capsule March 2025      -0.1067 0.743 72  -0.144
-    ##  capsule October 2024 - control March 2025       1.9094 0.743 72   2.570
-    ##  control October 2024 - broadcast March 2025    -0.4646 0.743 72  -0.625
-    ##  control October 2024 - capsule March 2025      -1.3052 0.743 72  -1.756
-    ##  control October 2024 - control March 2025       0.7109 0.743 72   0.957
-    ##  broadcast March 2025 - capsule March 2025      -0.8407 0.743 72  -1.131
-    ##  broadcast March 2025 - control March 2025       1.1755 0.743 72   1.582
-    ##  capsule March 2025 - control March 2025         2.0161 0.743 72   2.713
-    ##  p.value
-    ##   0.9592
-    ##   0.9391
-    ##   0.9893
-    ##   1.0000
-    ##   0.9581
-    ##   0.9998
-    ##   0.9997
-    ##   0.4570
-    ##   1.0000
-    ##   0.4677
-    ##   0.9979
-    ##   0.3240
-    ##   0.7258
-    ##   0.9996
-    ##   0.0366
-    ##   0.4126
-    ##   0.9956
-    ##   0.2781
-    ##   0.6712
-    ##   0.9988
-    ##   0.0288
-    ##   0.9025
-    ##   1.0000
-    ##   1.0000
-    ##   0.8418
-    ##   0.9558
-    ##   0.7947
-    ##   0.9859
-    ##   1.0000
-    ##   0.2179
-    ##   0.9994
-    ##   0.7098
-    ##   0.9885
-    ##   0.9674
-    ##   0.8113
-    ##   0.1617
+    ##  Treatment Season       response   SE   df lower.CL upper.CL
+    ##  broadcast March 2024       8.39 3.86 36.3    0.561    16.21
+    ##  capsule   March 2024      14.33 5.04 36.3    4.098    24.55
+    ##  control   March 2024      14.85 5.14 36.3    4.437    25.26
+    ##  broadcast October 2024     4.92 2.96 36.3   -1.074    10.91
+    ##  capsule   October 2024    10.51 4.32 36.3    1.749    19.27
+    ##  control   October 2024     4.26 2.75 36.3   -1.316     9.84
+    ##  broadcast March 2025       5.98 3.26 36.3   -0.628    12.59
+    ##  capsule   March 2025      11.08 4.44 36.3    2.083    20.07
+    ##  control   March 2025       1.85 1.81 36.3   -1.825     5.52
     ## 
-    ## Note: contrasts are still on the sqrt scale 
-    ## Degrees-of-freedom method: kenward-roger 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
+    ## Confidence level used: 0.95
+
+``` r
+pairs(regrid(LSBC.mod3_emm, type = "response"))
+```
+
+    ##  contrast                                      estimate   SE   df t.ratio
+    ##  broadcast March 2024 - capsule March 2024       -5.938 5.01 36.3  -1.186
+    ##  broadcast March 2024 - control March 2024       -6.463 5.07 36.3  -1.274
+    ##  broadcast March 2024 - broadcast October 2024    3.469 3.83 36.3   0.905
+    ##  broadcast March 2024 - capsule October 2024     -2.122 4.53 36.3  -0.469
+    ##  broadcast March 2024 - control October 2024      4.124 3.76 36.3   1.097
+    ##  broadcast March 2024 - broadcast March 2025      2.408 3.96 36.3   0.608
+    ##  broadcast March 2024 - capsule March 2025       -2.688 4.60 36.3  -0.585
+    ##  broadcast March 2024 - control March 2025        6.540 3.56 36.3   1.835
+    ##  capsule March 2024 - control March 2024         -0.524 5.61 36.3  -0.093
+    ##  capsule March 2024 - broadcast October 2024      9.407 4.74 36.3   1.983
+    ##  capsule March 2024 - capsule October 2024        3.816 5.20 36.3   0.734
+    ##  capsule March 2024 - control October 2024       10.062 4.71 36.3   2.139
+    ##  capsule March 2024 - broadcast March 2025        8.346 4.81 36.3   1.733
+    ##  capsule March 2024 - capsule March 2025          3.250 5.25 36.3   0.619
+    ##  capsule March 2024 - control March 2025         12.478 4.64 36.3   2.687
+    ##  control March 2024 - broadcast October 2024      9.932 4.82 36.3   2.061
+    ##  control March 2024 - capsule October 2024        4.340 5.26 36.3   0.825
+    ##  control March 2024 - control October 2024       10.587 4.78 36.3   2.214
+    ##  control March 2024 - broadcast March 2025        8.870 4.89 36.3   1.815
+    ##  control March 2024 - capsule March 2025          3.774 5.31 36.3   0.711
+    ##  control March 2024 - control March 2025         13.002 4.73 36.3   2.749
+    ##  broadcast October 2024 - capsule October 2024   -5.591 4.17 36.3  -1.341
+    ##  broadcast October 2024 - control October 2024    0.655 3.15 36.3   0.208
+    ##  broadcast October 2024 - broadcast March 2025   -1.062 3.44 36.3  -0.309
+    ##  broadcast October 2024 - capsule March 2025     -6.157 4.26 36.3  -1.446
+    ##  broadcast October 2024 - control March 2025      3.071 2.80 36.3   1.098
+    ##  capsule October 2024 - control October 2024      6.246 4.11 36.3   1.518
+    ##  capsule October 2024 - broadcast March 2025      4.530 4.27 36.3   1.060
+    ##  capsule October 2024 - capsule March 2025       -0.566 4.83 36.3  -0.117
+    ##  capsule October 2024 - control March 2025        8.662 3.98 36.3   2.178
+    ##  control October 2024 - broadcast March 2025     -1.717 3.34 36.3  -0.514
+    ##  control October 2024 - capsule March 2025       -6.812 4.20 36.3  -1.620
+    ##  control October 2024 - control March 2025        2.415 2.64 36.3   0.916
+    ##  broadcast March 2025 - capsule March 2025       -5.096 4.35 36.3  -1.170
+    ##  broadcast March 2025 - control March 2025        4.132 3.05 36.3   1.357
+    ##  capsule March 2025 - control March 2025          9.228 4.08 36.3   2.261
+    ##  p.value
+    ##   0.9545
+    ##   0.9326
+    ##   0.9913
+    ##   0.9999
+    ##   0.9711
+    ##   0.9994
+    ##   0.9996
+    ##   0.6597
+    ##   1.0000
+    ##   0.5639
+    ##   0.9979
+    ##   0.4646
+    ##   0.7228
+    ##   0.9994
+    ##   0.1881
+    ##   0.5136
+    ##   0.9953
+    ##   0.4187
+    ##   0.6723
+    ##   0.9983
+    ##   0.1665
+    ##   0.9119
+    ##   1.0000
+    ##   1.0000
+    ##   0.8721
+    ##   0.9709
+    ##   0.8396
+    ##   0.9764
+    ##   1.0000
+    ##   0.4402
+    ##   0.9998
+    ##   0.7877
+    ##   0.9905
+    ##   0.9578
+    ##   0.9064
+    ##   0.3907
+    ## 
+    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
     ## P value adjustment: tukey method for comparing a family of 9 estimates
 
 ``` r
@@ -2007,6 +2412,8 @@ where we at least know that there are real counts to deal with. That
 shows us how effective the treatments were compared to one another in
 the single timepoint where we have any data.
 
+***NOTE TO SELF: ACTUALLY ONLY COLELCTED DATA IN SPRING 2024***
+
 ``` r
 first_dat <- data %>%
   filter(Season == "March 2024")
@@ -2172,6 +2579,36 @@ think we want are the expected counts after correcting for
 Zero-Inflation here.
 
 ``` r
+library(car)
+```
+
+    ## Loading required package: carData
+
+    ## 
+    ## Attaching package: 'car'
+
+    ## The following object is masked from 'package:dplyr':
+    ## 
+    ##     recode
+
+    ## The following object is masked from 'package:purrr':
+    ## 
+    ##     some
+
+``` r
+Anova(bamu.mod4, type = 3)
+```
+
+    ## Analysis of Deviance Table (Type III Wald chisquare tests)
+    ## 
+    ## Response: BAMUseedlings
+    ##                Chisq Df Pr(>Chisq)    
+    ## (Intercept) 113.9610  1     <2e-16 ***
+    ## Treatment     0.9041  2     0.6363    
+    ## ---
+    ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+``` r
 emm_trt <- emmeans(bamu.mod4, ~ Treatment, 
                    component = "response",
                    type = "response")
@@ -2274,10 +2711,6 @@ bamu_plot
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/Plot%20for%20Seedling%20Counts-1.png)<!-- -->
 
-``` r
-ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/capsule_bamu.pdf", plot = bamu_plot, width = 6, height = 6)
-```
-
 # 08. Plots for Publication
 
 Format the Crust Cover Data into a stacked comparison graph with
@@ -2296,7 +2729,3 @@ bsc_plot_all
 ```
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/Stacked%20Crust%20Cover%20Graph-1.png)<!-- -->
-
-``` r
-ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/capsule_bsc.pdf", plot = bsc_plot_all, width = 12, height = 8)
-```

@@ -1,0 +1,328 @@
+---
+title: "Soil_Agg_Stab"
+author: "Helen Rowe"
+date: "`r Sys.Date()`"
+output: github_document
+---
+
+```{r setup, include=FALSE}
+library(here)
+
+message("Working directory: ", getwd())
+message("here root: ", here::here())
+
+knitr::opts_knit$set(root.dir = here::here())
+```
+
+```{r, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## 00.a Data Uploads
+
+```{r}
+## Raw data file (just frame data, need to recalculate metrics)
+SRP_Soil_Stability_RAW <- read.csv("01_DATA_FILES/SRP_Soil_Stability_RAW.csv")
+```
+
+## 00.b Load Packages
+
+```{r}
+
+library(lme4)
+library(lmerTest)
+library(ggplot2)
+library(readr)
+library(dplyr)
+library(emmeans)
+library(multcompView)
+```
+
+# 01. Analysis Overview
+
+All analysis prepared by Helen Rowe & Darren Olney. 
+
+Final graphs prepared by Keven Griffen. 
+
+# 02. Data Cleaning and Prep
+
+```{r}
+
+na.omit(SRP_Soil_Stability_RAW)
+
+##Convert appropriate columns to factors
+SRP_Soil_Stability_RAW <-within(SRP_Soil_Stability_RAW, {
+  
+  block<-factor(Block) 
+  plot<-factor(Plot)
+  Subplot<-factor(subplot)
+  treatment<-factor(Treatment)
+  date<-factor(Date)})
+
+# view summary
+summary(SRP_Soil_Stability_RAW)
+```
+
+# 03. Models and Analysis
+
+```{r Mixed Models for Soil Stability}
+
+m1ss <- lmer(Stability_Class ~ treatment*date +(1|block/Subplot), data = SRP_Soil_Stability_RAW)
+anova(m1ss)
+plot(m1ss)
+summary(m1ss)
+
+# Extract the residuals and create the QQ plot
+qqnorm(resid(m1ss), main = "Q-Q Plot of Residuals Normal")
+
+# Add a reference line to the plot to visually check for normality
+qqline(resid(m1ss))## line curves off at the top
+AIC(m1ss) ##459.3954
+
+m2ss <- lmer(sqrt(Stability_Class) ~ treatment*date +(1|block/Subplot), data = SRP_Soil_Stability_RAW)
+anova(m2ss)
+plot(m2ss)
+summary(m2ss)
+# Extract the residuals and create the QQ plot
+qqnorm(resid(m2ss), main = "Q-Q Plot of ResidualsSQRT")
+
+# Add a reference line to the plot to visually check for normality
+qqline(resid(m2ss)) #worse
+AIC(m2ss) ##457.2175
+
+m3ss <- lmer(log(Stability_Class+1) ~ treatment*date +(1|block/Subplot), data = SRP_Soil_Stability_RAW)
+anova(m3ss)
+plot(m3ss)
+summary(m3ss)
+# Extract the residuals and create the QQ plot
+qqnorm(resid(m3ss), main = "Q-Q Plot of Residualslog")
+
+# Add a reference line to the plot to visually check for normality
+qqline(resid(m3ss)) #does not improve
+AIC(m2ss) ##457.2175
+```
+
+Proceed with m1ss as best-fitting model. 
+
+```{r initial plots}
+
+# Recode treatment labels safely
+SRP_Soil_Stability_RAW <- SRP_Soil_Stability_RAW %>%
+  mutate(
+    treatment = case_when(
+      treatment %in% c("treatment", "Treated") ~ "Sod",
+      treatment %in% c("control", "Control")   ~ "No sod",
+      TRUE ~ as.character(treatment)
+    ),
+    treatment = factor(treatment)
+  )
+
+# Refit model so emmeans sees new labels
+m1ss <- update(m1ss, data = SRP_Soil_Stability_RAW)
+
+# Boxplot
+treatment_year_boxplot <- ggplot(
+  SRP_Soil_Stability_RAW,
+  aes(x = treatment, y = Stability_Class, fill = treatment)
+) +
+  geom_boxplot() +
+  facet_grid(~ date) +
+  labs(
+    x = "Treatment",
+    y = "Soil stability (class)"
+  ) +
+  theme_light() +
+  theme(legend.position = "none")
+
+# Tukey letters (treatment within date)
+emm_letters <- emmeans(m1ss, ~ treatment | date)
+
+letters_df <- cld(
+  emm_letters,
+  adjust = "tukey",
+  Letters = letters
+) %>%
+  mutate(.group = gsub(" ", "", .group))
+
+# Letter positions
+letter_positions <- SRP_Soil_Stability_RAW %>%
+  group_by(date, treatment) %>%
+  summarise(
+    y_pos = max(as.numeric(Stability_Class), na.rm = TRUE) + 0.2,
+    .groups = "drop"
+  )
+
+letters_plot <- left_join(
+  letters_df,
+  letter_positions,
+  by = c("date", "treatment")
+)
+
+# Final plot with letters
+treatment_year_boxplot +
+  geom_text(
+    data = letters_plot,
+    aes(x = treatment, y = y_pos, label = .group),
+    inherit.aes = FALSE,
+    size = 5,
+    fontface = "bold"
+  )
+
+```
+
+The above are Helen's plots. Below update to match formatting of rest of paper. 
+
+# 04. Publication Plots
+
+```{r Prep for Pub Plots}
+
+ero_pal <- c(
+  "No sod" = "#7b3294",
+  "Sod" = "#008837"
+)
+
+#### Calculate mean and SE for each Season and Treatment combo ####
+
+## Create new column for Date as month. year 
+
+SRP_Soil_Stability_RAW <- SRP_Soil_Stability_RAW %>%
+  mutate(
+    Date_leg = case_when(
+      Date == "12/17/2023" ~ "Dec. 2023",
+      Date == "2/1/2025" ~ "Feb. 2025")) %>%
+  mutate(Date_leg = as.factor(Date_leg))
+
+SA_sum <- SRP_Soil_Stability_RAW %>%
+  group_by(Date_leg, treatment) %>%
+  summarise(
+    mean = mean(Stability_Class, na.rm = TRUE),
+    SD   = sd(Stability_Class, na.rm = TRUE),
+    n    = n(),
+    SE   = SD / sqrt(n),
+    .groups = "drop"
+  )
+
+SA_sum <- SA_sum %>%
+  mutate(ymin = mean-SE,
+         ymax = mean+SE) 
+
+## join letters df 
+
+letters_df <- letters_df %>%
+  mutate(
+    Date_leg = case_when(
+      date == "12/17/2023" ~ "Dec. 2023",
+      date == "2/1/2025" ~ "Feb. 2025")) %>%
+  mutate(Date_leg = as.factor(Date_leg)) %>%
+  dplyr::select(-date)
+
+SA_sum <- SA_sum %>%
+  left_join(
+    letters_df %>% 
+      dplyr::select(treatment, Date_leg, .group),
+    by = c("treatment", "Date_leg")
+  )
+
+```
+
+Now we can actually make the finalized plots. 
+
+```{r Pub Plots}
+
+SAS_plot <- ggplot() +
+  ylim(0, 6.25) +
+  geom_jitter(data = SRP_Soil_Stability_RAW,
+              aes(x = treatment, y = Stability_Class, color = treatment),
+              width = 0.2,
+              alpha = 0.5,
+              height = 0) +
+  geom_point(data = SA_sum,
+           aes(x = treatment, y = mean, color = treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = SA_sum,
+                aes(x = treatment,
+                    ymin = mean - SE,
+                    ymax = mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = SA_sum,
+          inherit.aes = FALSE,
+          x = SA_sum$treatment,
+          y = SA_sum$ymax,
+          label = SA_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Date_leg, ncol = 2) +
+  scale_color_manual(values = ero_pal) +
+  ylab("Soil Stability Class") +
+  xlab(NULL) +
+  labs(
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    legend.position = "none"
+  )
+
+SAS_plot
+
+#### Could also try it as a violin plot to show point densities? ####
+
+SAS_plot_violin <- ggplot() +
+  ylim(0, 6) +
+  geom_violin(
+    data = SRP_Soil_Stability_RAW,
+    aes(x = treatment, y = Stability_Class, fill = treatment),
+    alpha = 0.2,
+    width = 0.8,
+    trim = FALSE,
+    color = NA
+  ) +
+  geom_jitter(data = SRP_Soil_Stability_RAW,
+              aes(x = treatment, y = Stability_Class, color = treatment),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
+  geom_point(data = SA_sum,
+           aes(x = treatment, y = mean, color = treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = SA_sum,
+                aes(x = treatment,
+                    ymin = mean - SE,
+                    ymax = mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = SA_sum,
+          inherit.aes = FALSE,
+          x = SA_sum$treatment,
+          y = SA_sum$ymax,
+          label = SA_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Date_leg, ncol = 2) +
+  scale_color_manual(values = ero_pal) +
+  scale_fill_manual(values = ero_pal) +
+  ylab("Soil Stability Class") +
+  xlab(NULL) +
+  labs(
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    legend.position = "none"
+  )
+
+SAS_plot_violin
+
+```
+

@@ -1,11 +1,99 @@
 Capsule_Cover_Analysis
 ================
 Keven Griffen
-2026-02-25
+2026-03-17
 
 ## 00.a Data Uploads
 
+``` r
+## Raw data file 
+data <- read.csv("01_DATA_FILES/CAPSULE_DATA.csv")
+```
+
 ## 00.b Load Packages
+
+``` r
+library(tidyverse)
+```
+
+    ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
+    ## ✔ dplyr     1.2.0     ✔ readr     2.1.5
+    ## ✔ forcats   1.0.0     ✔ stringr   1.6.0
+    ## ✔ ggplot2   4.0.0     ✔ tibble    3.3.0
+    ## ✔ lubridate 1.9.3     ✔ tidyr     1.3.1
+    ## ✔ purrr     1.2.0     
+    ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
+    ## ✖ dplyr::filter() masks stats::filter()
+    ## ✖ dplyr::lag()    masks stats::lag()
+    ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
+
+``` r
+library(lme4)
+```
+
+    ## Loading required package: Matrix
+    ## 
+    ## Attaching package: 'Matrix'
+    ## 
+    ## The following objects are masked from 'package:tidyr':
+    ## 
+    ##     expand, pack, unpack
+
+``` r
+library(lmerTest)
+```
+
+    ## 
+    ## Attaching package: 'lmerTest'
+    ## 
+    ## The following object is masked from 'package:lme4':
+    ## 
+    ##     lmer
+    ## 
+    ## The following object is masked from 'package:stats':
+    ## 
+    ##     step
+
+``` r
+library(glmmTMB)
+library(emmeans)
+library(DHARMa)
+```
+
+    ## This is DHARMa 0.4.7. For overview type '?DHARMa'. For recent changes, type news(package = 'DHARMa')
+
+``` r
+library(multcomp)
+```
+
+    ## Loading required package: mvtnorm
+    ## Loading required package: survival
+    ## Loading required package: TH.data
+    ## Loading required package: MASS
+    ## 
+    ## Attaching package: 'MASS'
+    ## 
+    ## The following object is masked from 'package:dplyr':
+    ## 
+    ##     select
+    ## 
+    ## 
+    ## Attaching package: 'TH.data'
+    ## 
+    ## The following object is masked from 'package:MASS':
+    ## 
+    ##     geyser
+
+``` r
+library(cowplot)
+```
+
+    ## 
+    ## Attaching package: 'cowplot'
+    ## 
+    ## The following object is masked from 'package:lubridate':
+    ## 
+    ##     stamp
 
 # 01. Analysis Approach
 
@@ -1039,7 +1127,85 @@ qqline(resid(LC_mod3), col = "hotpink") ## Fit here is better
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/Light%20Cyano%20model-6.png)<!-- -->
 
-Asin fits better.
+``` r
+## interaction is not significant --remove?
+
+LC_mod4 <- lmer(asin_lc ~ Treatment + Season + (1|Block),
+                data = data) ## make sure it's the same as Helen's syntax, just in case 
+
+summary(LC_mod4)
+```
+
+    ## Linear mixed model fit by REML. t-tests use Satterthwaite's method [
+    ## lmerModLmerTest]
+    ## Formula: asin_lc ~ Treatment + Season + (1 | Block)
+    ##    Data: data
+    ## 
+    ## REML criterion at convergence: -24.3
+    ## 
+    ## Scaled residuals: 
+    ##      Min       1Q   Median       3Q      Max 
+    ## -2.36699 -0.59338 -0.01274  0.59465  2.25560 
+    ## 
+    ## Random effects:
+    ##  Groups   Name        Variance Std.Dev.
+    ##  Block    (Intercept) 0.008682 0.09318 
+    ##  Residual             0.031990 0.17886 
+    ## Number of obs: 90, groups:  Block, 10
+    ## 
+    ## Fixed effects:
+    ##                    Estimate Std. Error       df t value Pr(>|t|)    
+    ## (Intercept)         1.18043    0.05143 36.26623  22.950  < 2e-16 ***
+    ## Treatmentcapsule   -0.02183    0.04618 76.00000  -0.473   0.6378    
+    ## Treatmentcontrol   -0.08285    0.04618 76.00000  -1.794   0.0768 .  
+    ## SeasonOctober 2024 -0.03253    0.04618 76.00000  -0.704   0.4833    
+    ## SeasonMarch 2025   -0.34561    0.04618 76.00000  -7.484 1.06e-10 ***
+    ## ---
+    ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+    ## 
+    ## Correlation of Fixed Effects:
+    ##             (Intr) Trtmntcp Trtmntcn SO2024
+    ## Tretmntcpsl -0.449                         
+    ## Trtmntcntrl -0.449  0.500                  
+    ## SsnOctb2024 -0.449  0.000    0.000         
+    ## SsnMrch2025 -0.449  0.000    0.000    0.500
+
+``` r
+AIC(LC_mod4)
+```
+
+    ## [1] -10.34394
+
+``` r
+## post-hoc tests
+
+plot(LC_mod4) ## a little weird but look okay
+```
+
+![](Capsule_Cover_Analysis_files/figure-gfm/Light%20Cyano%20model-7.png)<!-- -->
+
+``` r
+qqnorm(resid(LC_mod4))
+qqline(resid(LC_mod4), col = "green")
+```
+
+![](Capsule_Cover_Analysis_files/figure-gfm/Light%20Cyano%20model-8.png)<!-- -->
+
+``` r
+anova(LC_mod3, LC_mod4)
+```
+
+    ## refitting model(s) with ML (instead of REML)
+
+    ## Data: data
+    ## Models:
+    ## LC_mod4: asin_lc ~ Treatment + Season + (1 | Block)
+    ## LC_mod3: asin_lc ~ Treatment + Season + Treatment * Season + (1 | Block)
+    ##         npar     AIC     BIC logLik -2*log(L)  Chisq Df Pr(>Chisq)
+    ## LC_mod4    7 -33.194 -15.696 23.597   -47.194                     
+    ## LC_mod3   11 -28.177  -0.679 25.088   -50.177 2.9825  4     0.5608
+
+Asin without interaction fits better.
 
 ``` r
 data <- data %>%
@@ -1110,20 +1276,19 @@ There are a few places where there were errors in the pre-calculated
 “total cover” columns in excel that have been rectified in my script.
 Keep going with the columns calculated in-script (errors corrected).
 
-***LC_mod3 is thus the best fitting model***
+***LC_mod4 is thus the best fitting model***
 
 Get estimated marginal means and differences between treatments for
 LC_mod3.
 
 ``` r
-anova(LC_mod3)
+anova(LC_mod4)
 ```
 
     ## Type III Analysis of Variance Table with Satterthwaite's method
-    ##                   Sum Sq Mean Sq NumDF DenDF F value    Pr(>F)    
-    ## Treatment        0.11065 0.05533     2    72  1.7006    0.1898    
-    ## Season           2.18526 1.09263     2    72 33.5864 4.966e-11 ***
-    ## Treatment:Season 0.08897 0.02224     4    72  0.6837    0.6055    
+    ##            Sum Sq Mean Sq NumDF DenDF F value    Pr(>F)    
+    ## Treatment 0.11065 0.05533     2    76  1.7294    0.1843    
+    ## Season    2.18526 1.09263     2    76 34.1549 2.616e-11 ***
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
@@ -1132,19 +1297,15 @@ anova(LC_mod3)
 
 ## treatment only 
 
-trt.emm.tran <- emmeans(LC_mod3, ~Treatment)
-```
+trt.emm.tran <- emmeans(LC_mod4, ~Treatment)
 
-    ## NOTE: Results may be misleading due to involvement in interactions
-
-``` r
 pairs(trt.emm.tran, type = "tukey")
 ```
 
     ##  contrast            estimate     SE df t.ratio p.value
-    ##  broadcast - capsule   0.0218 0.0466 72   0.469  0.8862
-    ##  broadcast - control   0.0829 0.0466 72   1.779  0.1839
-    ##  capsule - control     0.0610 0.0466 72   1.310  0.3941
+    ##  broadcast - capsule   0.0218 0.0462 76   0.473  0.8844
+    ##  broadcast - control   0.0829 0.0462 76   1.794  0.1784
+    ##  capsule - control     0.0610 0.0462 76   1.321  0.3878
     ## 
     ## Results are averaged over the levels of: Season 
     ## Degrees-of-freedom method: kenward-roger 
@@ -1153,49 +1314,55 @@ pairs(trt.emm.tran, type = "tukey")
 ``` r
 ## season-only 
 
-trt.szn.tran <- emmeans(LC_mod3, ~Season)
-```
+trt.szn.tran <- emmeans(LC_mod4, ~Season)
 
-    ## NOTE: Results may be misleading due to involvement in interactions
-
-``` r
 pairs(trt.szn.tran, type = "tukey")
 ```
 
     ##  contrast                  estimate     SE df t.ratio p.value
-    ##  March 2024 - October 2024   0.0325 0.0466 72   0.699  0.7651
-    ##  March 2024 - March 2025     0.3456 0.0466 72   7.421  <.0001
-    ##  October 2024 - March 2025   0.3131 0.0466 72   6.723  <.0001
+    ##  March 2024 - October 2024   0.0325 0.0462 76   0.704  0.7616
+    ##  March 2024 - March 2025     0.3456 0.0462 76   7.484  <.0001
+    ##  October 2024 - March 2025   0.3131 0.0462 76   6.779  <.0001
     ## 
     ## Results are averaged over the levels of: Treatment 
     ## Degrees-of-freedom method: kenward-roger 
     ## P value adjustment: tukey method for comparing a family of 3 estimates
 
 ``` r
-## all 
+#### generate cld for figures #### 
 
-emm_combo.tran <- emmeans(LC_mod3, ~ Treatment*Season)
+## treatment only 
 
-#### Backtransformed estimates ####
+LC.mod4_cld.trt <- cld(trt.emm.tran, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+LC.mod4_cld.trt$.group <- trimws(LC.mod4_cld.trt$.group)
+
+## szn only 
+
+LC.mod4_cld.szn <- cld(trt.szn.tran, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+LC.mod4_cld.szn$.group <- trimws(LC.mod4_cld.szn$.group)
+```
+
+``` r
+#### Backtransformed estimates (just to see on response scale) ####
 
 ## create object describing what we did in the model 
-LC.rg <- ref_grid(LC_mod3, tran = "asin.sqrt")
+LC.rg <- ref_grid(LC_mod4, tran = "asin.sqrt")
 
 ## Backtransformed Emmeans for just Treatments
 
 trt.emm <- emmeans(LC.rg, ~Treatment, type = "response") 
-```
 
-    ## NOTE: Results may be misleading due to involvement in interactions
-
-``` r
 regrid(trt.emm, type = "response") ## back-transform using regrid
 ```
 
     ##  Treatment emmean     SE   df lower.CL upper.CL
-    ##  broadcast  0.756 0.0379 21.8    0.678    0.835
-    ##  capsule    0.737 0.0388 21.8    0.657    0.818
-    ##  control    0.682 0.0411 21.8    0.597    0.767
+    ##  broadcast  0.756 0.0378 21.6    0.678    0.835
+    ##  capsule    0.737 0.0387 21.6    0.657    0.818
+    ##  control    0.682 0.0410 21.6    0.597    0.767
     ## 
     ## Results are averaged over the levels of: Season 
     ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
@@ -1206,9 +1373,9 @@ pairs(regrid(trt.emm, type = "response")) ## get back-transformed pairs; multipl
 ```
 
     ##  contrast            estimate     SE   df t.ratio p.value
-    ##  broadcast - capsule   0.0190 0.0405 21.8   0.469  0.8866
-    ##  broadcast - control   0.0743 0.0418 21.8   1.779  0.1999
-    ##  capsule - control     0.0554 0.0422 21.8   1.311  0.4045
+    ##  broadcast - capsule   0.0190 0.0402 21.6   0.473  0.8848
+    ##  broadcast - control   0.0743 0.0414 21.6   1.794  0.1951
+    ##  capsule - control     0.0554 0.0419 21.6   1.322  0.3988
     ## 
     ## Results are averaged over the levels of: Season 
     ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
@@ -1218,18 +1385,14 @@ pairs(regrid(trt.emm, type = "response")) ## get back-transformed pairs; multipl
 ## emmeans for just season 
 
 szn.emm <- emmeans(LC.rg, ~Season, type = "response")
-```
 
-    ## NOTE: Results may be misleading due to involvement in interactions
-
-``` r
 regrid(szn.emm, type = "response")
 ```
 
     ##  Season       emmean     SE   df lower.CL upper.CL
-    ##  March 2024    0.830 0.0332 21.8    0.761    0.899
-    ##  October 2024  0.805 0.0350 21.8    0.732    0.877
-    ##  March 2025    0.515 0.0441 21.8    0.423    0.606
+    ##  March 2024    0.830 0.0331 21.6    0.761    0.898
+    ##  October 2024  0.805 0.0349 21.6    0.732    0.877
+    ##  March 2025    0.515 0.0440 21.6    0.423    0.606
     ## 
     ## Results are averaged over the levels of: Treatment 
     ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
@@ -1240,203 +1403,167 @@ pairs(regrid(szn.emm, type = "response"))
 ```
 
     ##  contrast                  estimate     SE   df t.ratio p.value
-    ##  March 2024 - October 2024   0.0251 0.0360 21.8   0.698  0.7670
-    ##  March 2024 - March 2025     0.3153 0.0418 21.8   7.538  <.0001
-    ##  October 2024 - March 2025   0.2901 0.0425 21.8   6.835  <.0001
+    ##  March 2024 - October 2024   0.0251 0.0357 21.6   0.704  0.7637
+    ##  March 2024 - March 2025     0.3153 0.0415 21.6   7.599  <.0001
+    ##  October 2024 - March 2025   0.2901 0.0421 21.6   6.891  <.0001
     ## 
     ## Results are averaged over the levels of: Treatment 
     ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
     ## P value adjustment: tukey method for comparing a family of 3 estimates
 
-``` r
-## calculate estimated marginal means and pairwise comparisons using the ref_grid above
-
-LC.mod3_emm <- emmeans(LC.rg, ~ Treatment*Season, type = "response")
-
-regrid(LC.mod3_emm, type = "response")
-```
-
-    ##  Treatment Season       emmean     SE df lower.CL upper.CL
-    ##  broadcast March 2024    0.864 0.0440 60    0.776    0.952
-    ##  capsule   March 2024    0.827 0.0486 60    0.730    0.924
-    ##  control   March 2024    0.796 0.0517 60    0.692    0.899
-    ##  broadcast October 2024  0.860 0.0446 60    0.771    0.949
-    ##  capsule   October 2024  0.821 0.0492 60    0.723    0.920
-    ##  control   October 2024  0.724 0.0573 60    0.609    0.839
-    ##  broadcast March 2025    0.498 0.0642 60    0.369    0.626
-    ##  capsule   March 2025    0.536 0.0640 60    0.408    0.664
-    ##  control   March 2025    0.509 0.0641 60    0.381    0.638
-    ## 
-    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
-    ## Confidence level used: 0.95
-
-``` r
-pairs(regrid(LC.mod3_emm, type = "response"))
-```
-
-    ##  contrast                                      estimate     SE df t.ratio
-    ##  broadcast March 2024 - capsule March 2024      0.03733 0.0583 60   0.640
-    ##  broadcast March 2024 - control March 2024      0.06810 0.0605 60   1.126
-    ##  broadcast March 2024 - broadcast October 2024  0.00427 0.0557 60   0.077
-    ##  broadcast March 2024 - capsule October 2024    0.04272 0.0587 60   0.728
-    ##  broadcast March 2024 - control October 2024    0.13996 0.0645 60   2.168
-    ##  broadcast March 2024 - broadcast March 2025    0.36634 0.0698 60   5.251
-    ##  broadcast March 2024 - capsule March 2025      0.32755 0.0696 60   4.704
-    ##  broadcast March 2024 - control March 2025      0.35463 0.0698 60   5.084
-    ##  capsule March 2024 - control March 2024        0.03077 0.0631 60   0.488
-    ##  capsule March 2024 - broadcast October 2024   -0.03306 0.0586 60  -0.564
-    ##  capsule March 2024 - capsule October 2024      0.00538 0.0614 60   0.088
-    ##  capsule March 2024 - control October 2024      0.10262 0.0669 60   1.533
-    ##  capsule March 2024 - broadcast March 2025      0.32900 0.0719 60   4.576
-    ##  capsule March 2024 - capsule March 2025        0.29022 0.0718 60   4.044
-    ##  capsule March 2024 - control March 2025        0.31730 0.0719 60   4.414
-    ##  control March 2024 - broadcast October 2024   -0.06383 0.0608 60  -1.050
-    ##  control March 2024 - capsule October 2024     -0.02538 0.0634 60  -0.400
-    ##  control March 2024 - control October 2024      0.07186 0.0687 60   1.046
-    ##  control March 2024 - broadcast March 2025      0.29824 0.0735 60   4.059
-    ##  control March 2024 - capsule March 2025        0.25945 0.0734 60   3.537
-    ##  control March 2024 - control March 2025        0.28653 0.0735 60   3.900
-    ##  broadcast October 2024 - capsule October 2024  0.03844 0.0590 60   0.651
-    ##  broadcast October 2024 - control October 2024  0.13568 0.0648 60   2.093
-    ##  broadcast October 2024 - broadcast March 2025  0.36206 0.0700 60   5.171
-    ##  broadcast October 2024 - capsule March 2025    0.32327 0.0699 60   4.626
-    ##  broadcast October 2024 - control March 2025    0.35036 0.0700 60   5.004
-    ##  capsule October 2024 - control October 2024    0.09724 0.0673 60   1.446
-    ##  capsule October 2024 - broadcast March 2025    0.32362 0.0722 60   4.483
-    ##  capsule October 2024 - capsule March 2025      0.28483 0.0721 60   3.953
-    ##  capsule October 2024 - control March 2025      0.31192 0.0722 60   4.322
-    ##  control October 2024 - broadcast March 2025    0.22638 0.0766 60   2.957
-    ##  control October 2024 - capsule March 2025      0.18759 0.0765 60   2.454
-    ##  control October 2024 - control March 2025      0.21468 0.0766 60   2.804
-    ##  broadcast March 2025 - capsule March 2025     -0.03879 0.0806 60  -0.482
-    ##  broadcast March 2025 - control March 2025     -0.01170 0.0807 60  -0.145
-    ##  capsule March 2025 - control March 2025        0.02709 0.0805 60   0.336
-    ##  p.value
-    ##   0.9993
-    ##   0.9678
-    ##   1.0000
-    ##   0.9982
-    ##   0.4389
-    ##   0.0001
-    ##   0.0005
-    ##   0.0001
-    ##   0.9999
-    ##   0.9997
-    ##   1.0000
-    ##   0.8353
-    ##   0.0008
-    ##   0.0045
-    ##   0.0013
-    ##   0.9789
-    ##   1.0000
-    ##   0.9794
-    ##   0.0043
-    ##   0.0209
-    ##   0.0071
-    ##   0.9992
-    ##   0.4878
-    ##   0.0001
-    ##   0.0007
-    ##   0.0002
-    ##   0.8751
-    ##   0.0011
-    ##   0.0060
-    ##   0.0018
-    ##   0.0958
-    ##   0.2754
-    ##   0.1358
-    ##   0.9999
-    ##   1.0000
-    ##   1.0000
-    ## 
-    ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
-    ## P value adjustment: tukey method for comparing a family of 9 estimates
-
-``` r
-#### generate cld for figures #### 
-
-LC.mod3_cld <- cld(emm_combo.tran, Letters = letters)
-
-# cleanup by removing the spaces in front of letters
-LC.mod3_cld$.group <- trimws(LC.mod3_cld$.group)
-```
-
 # 05.b Plot Raw Data w cld letters imported
 
 ``` r
-lc_sum <- data %>%
-  group_by(Treatment, Season) %>%
+#### Plot treatment only ####
+
+lc_sum_trt <- data %>%
+  group_by(Treatment) %>%
   summarise(Mean = mean(lc_cover), SD = sd(lc_cover)) %>%
-  mutate(SE = SD/sqrt(10)) ## 10 blocks with 1 rep of each treatment = 10 reps per tx per time period
-```
+  mutate(SE = SD/sqrt(30)) ## 10 blocks with 1 rep of each treatment each season = 30 reps per tx overall
 
-    ## `summarise()` has grouped output by 'Treatment'. You can override using the
-    ## `.groups` argument.
-
-``` r
-lc_sum <- lc_sum %>%
+lc_sum_trt <- lc_sum_trt %>%
   mutate(ymin = Mean-SE,
          ymax = Mean+SE) 
 
 ## add cld letters from model 
 
-lc_sum <- lc_sum %>%
+lc_sum_trt <- lc_sum_trt %>%
   left_join(
-    LC.mod3_cld %>% 
-      dplyr::select(Treatment, Season, .group),
-    by = c("Treatment", "Season")
+    LC.mod4_cld.trt %>% 
+      dplyr::select(Treatment, .group),
+    by = c("Treatment")
   )
 
 #### Plot It, Chewie ####
 
 lc_colors = c("#56B4E9", "#009E73", "#D55E00")
 
-lc_plot <- ggplot() +
+lc_plot_trt <- ggplot() +
   ylim(-1, 105) +
+  geom_violin(data  = data,
+              aes(x = Treatment, y = lc_cover, fill = Treatment),
+              color = NA,          
+              alpha = 0.2,        
+              width = 0.9,         
+              trim  = FALSE) +
    geom_jitter(data = data,
               aes(x = Treatment, y = lc_cover, color = Treatment),
               width = 0.2,
               alpha = 0.6,
               height = 0) +
-  geom_point(data = lc_sum,
+  geom_point(data = lc_sum_trt,
            aes(x = Treatment, y = Mean, color = Treatment),
              size = 3, 
              color = "black") +
-  geom_errorbar(data = lc_sum,
+  geom_errorbar(data = lc_sum_trt,
                 aes(x = Treatment,
                     ymin = Mean - SE,
                     ymax = Mean + SE),
                 width = 0.15,
                 linewidth = 0.6) +
- geom_text(data = lc_sum,
+ geom_text(data = lc_sum_trt,
           inherit.aes = FALSE,
-          x = lc_sum$Treatment,
-          y = lc_sum$ymax,
-          label = lc_sum$.group,
+          x = lc_sum_trt$Treatment,
+          y = lc_sum_trt$ymax,
+          label = lc_sum_trt$.group,
           vjust = -0.6,
           size = 5) +
-  facet_wrap(~ Season, ncol = 4) +
   scale_color_manual(values = lc_colors) +
+  scale_fill_manual(values = lc_colors) +
   ylab("Light Cyanobacterial Cover (%)") +
   xlab(NULL) +
   theme_light() +
   theme(
-    strip.background = element_rect(fill = "black"),
-    strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black"),
     axis.text.y = element_text(size = 12, color = "black"),
     axis.title.y = element_text(size = 12, color = "black"),
     legend.position = "none"
   )
 
-lc_plot
+lc_plot_trt
 ```
 
-![](Capsule_Cover_Analysis_files/figure-gfm/LC%20plot-1.png)<!-- -->
+    ## Warning: Removed 267 rows containing missing values or values outside the scale range
+    ## (`geom_violin()`).
 
-Conclusions from this: 1. LC lower thatn treated plots in first two
-seasons 2. By Spring of 2025 the difference had evened out 3. Overall,
-LC declined over the course of the experiment.
+![](Capsule_Cover_Analysis_files/figure-gfm/LC%20plot%20for%20treatment-1.png)<!-- -->
+
+``` r
+#### Plot season only ####
+
+lc_sum_szn <- data %>%
+  group_by(Season) %>%
+  summarise(Mean = mean(lc_cover), SD = sd(lc_cover)) %>%
+  mutate(SE = SD/sqrt(30)) ## 10 blocks with 3 treatments each per season = 30 reps per season 
+
+lc_sum_szn <- lc_sum_szn %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+lc_sum_szn <- lc_sum_szn %>%
+  left_join(
+    LC.mod4_cld.szn %>% 
+      dplyr::select(Season, .group),
+    by = c("Season")
+  )
+
+#### Plot ####
+
+szn_pal <- c( "#fbb4b9", "#f768a1", "#ae017e")
+
+lc_plot_szn <- ggplot() +
+  ylim(-1, 105) +
+  geom_violin(data  = data,
+              aes(x = Season, y = lc_cover, fill = Season),
+              color = NA,          
+              alpha = 0.2,        
+              width = 0.9,         
+              trim  = FALSE) +
+   geom_jitter(data = data,
+              aes(x = Season, y = lc_cover, color = Season),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
+  geom_point(data = lc_sum_szn,
+           aes(x = Season, y = Mean, color = Season),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = lc_sum_szn,
+                aes(x = Season,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = lc_sum_szn,
+          inherit.aes = FALSE,
+          x = lc_sum_szn$Season,
+          y = lc_sum_szn$ymax,
+          label = lc_sum_szn$.group,
+          vjust = -0.6,
+          size = 5) +
+  scale_color_manual(values = szn_pal) +
+  scale_fill_manual(values = szn_pal) +
+  ylab("Light Cyanobacterial Cover (%)") +
+  xlab(NULL) +
+  theme_light() +
+  theme(
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
+  )
+
+lc_plot_szn
+```
+
+    ## Warning: Removed 178 rows containing missing values or values outside the scale range
+    ## (`geom_violin()`).
+
+![](Capsule_Cover_Analysis_files/figure-gfm/LC%20plot%20for%20Season-1.png)<!-- -->
+
+Season, but not treatment, had a significant effect on LC cover.
 
 # 06. LMM for LSBC Cover
 
@@ -1762,6 +1889,89 @@ qqline(resid(LSBC.mod3), col = "pink") ## fit is better
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/LSBC%20Model-6.png)<!-- -->
 
+``` r
+#### Remove interaction? ####
+
+LSBC.mod4 <- lmer(sqrt(lsbc_cover) ~ Treatment + Season + (1|Block),
+                  data = data)
+
+summary(LSBC.mod4)
+```
+
+    ## Linear mixed model fit by REML. t-tests use Satterthwaite's method [
+    ## lmerModLmerTest]
+    ## Formula: sqrt(lsbc_cover) ~ Treatment + Season + (1 | Block)
+    ##    Data: data
+    ## 
+    ## REML criterion at convergence: 360
+    ## 
+    ## Scaled residuals: 
+    ##      Min       1Q   Median       3Q      Max 
+    ## -1.87071 -0.66191 -0.09275  0.67383  2.33152 
+    ## 
+    ## Random effects:
+    ##  Groups   Name        Variance Std.Dev.
+    ##  Block    (Intercept) 1.736    1.318   
+    ##  Residual             2.743    1.656   
+    ## Number of obs: 90, groups:  Block, 10
+    ## 
+    ## Fixed effects:
+    ##                    Estimate Std. Error       df t value Pr(>|t|)    
+    ## (Intercept)         3.23217    0.57095 22.03465   5.661 1.07e-05 ***
+    ## Treatmentcapsule    0.93185    0.42764 76.00000   2.179  0.03243 *  
+    ## Treatmentcontrol   -0.09386    0.42764 76.00000  -0.219  0.82687    
+    ## SeasonOctober 2024 -1.00341    0.42764 76.00000  -2.346  0.02156 *  
+    ## SeasonMarch 2025   -1.13395    0.42764 76.00000  -2.652  0.00974 ** 
+    ## ---
+    ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+    ## 
+    ## Correlation of Fixed Effects:
+    ##             (Intr) Trtmntcp Trtmntcn SO2024
+    ## Tretmntcpsl -0.374                         
+    ## Trtmntcntrl -0.374  0.500                  
+    ## SsnOctb2024 -0.374  0.000    0.000         
+    ## SsnMrch2025 -0.374  0.000    0.000    0.500
+
+``` r
+anova(LSBC.mod4)
+```
+
+    ## Type III Analysis of Variance Table with Satterthwaite's method
+    ##           Sum Sq Mean Sq NumDF DenDF F value  Pr(>F)  
+    ## Treatment 19.292  9.6462     2    76  3.5165 0.03463 *
+    ## Season    23.097 11.5486     2    76  4.2100 0.01845 *
+    ## ---
+    ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+``` r
+## post-hoc tests
+
+plot(LSBC.mod4)
+```
+
+![](Capsule_Cover_Analysis_files/figure-gfm/LSBC%20Model-7.png)<!-- -->
+
+``` r
+qqnorm(resid(LSBC.mod4))
+qqline(resid(LSBC.mod4), col = "purple") ## fit is a bit worse 
+```
+
+![](Capsule_Cover_Analysis_files/figure-gfm/LSBC%20Model-8.png)<!-- -->
+
+``` r
+anova(LSBC.mod3, LSBC.mod4) ## AIC not significantly lower with interaction removed, fit looks worse. Keep interaction. 
+```
+
+    ## refitting model(s) with ML (instead of REML)
+
+    ## Data: data
+    ## Models:
+    ## LSBC.mod4: sqrt(lsbc_cover) ~ Treatment + Season + (1 | Block)
+    ## LSBC.mod3: sqrt(lsbc_cover) ~ Treatment * Season + (1 | Block)
+    ##           npar    AIC    BIC  logLik -2*log(L)  Chisq Df Pr(>Chisq)
+    ## LSBC.mod4    7 374.09 391.58 -180.04    360.09                     
+    ## LSBC.mod3   11 376.50 404.00 -177.25    354.50 5.5827  4     0.2326
+
 Seems like sqrt is a better fitting model. Want to get back-transformed
 model estimates for that; Helen used just Block as random effect.
 Proceed with mod 3
@@ -1827,7 +2037,7 @@ pairs(emm_szn, type = "tukey")
 ``` r
 ## all 
 
-emm_combo <- emmeans(LSBC.mod3, ~Treatment*Season)
+emm_combo <- emmeans(LSBC.mod3, ~Treatment*Season) ## interaction isn't significant in model 
 
 pairs(emm_combo)
 ```
@@ -1912,7 +2122,21 @@ pairs(emm_combo)
     ## P value adjustment: tukey method for comparing a family of 9 estimates
 
 ``` r
-#### Back-transformed estimates ####
+## Get cld for trt
+
+LSBC.mod3.cld_trt <- cld(emm_trt, Letters = letters)
+LSBC.mod3.cld_trt$.group <- trimws(LSBC.mod3.cld_trt$.group) ## trim leading white space before letters
+
+LSBC.mod3.cld_trt <- as.data.frame(LSBC.mod3.cld_trt)
+
+## get cld for szn 
+
+LSBC.mod3.cld_szn <- cld(emm_szn, Letters = letters)
+LSBC.mod3.cld_szn$.group <- trimws(LSBC.mod3.cld_szn$.group) ## trim leading white space before letters
+
+LSBC.mod3.cld_szn <- as.data.frame(LSBC.mod3.cld_szn)
+
+#### Back-transformed estimates (just to see on response scale) ####
 
 ## create object describing what we did in the model 
 
@@ -2089,94 +2313,213 @@ pairs(regrid(LSBC.mod3_emm, type = "response"))
     ## Degrees-of-freedom method: inherited from kenward-roger when re-gridding 
     ## P value adjustment: tukey method for comparing a family of 9 estimates
 
-``` r
-## Get back-transformed estimates and cld
-
-LSBC.mod3.cld <- cld(LSBC.mod3_emm, Letters = letters)
-LSBC.mod3.cld$.group <- trimws(LSBC.mod3.cld$.group) ## trim leading white space before letters
-
-LSBC.mod3.cld <- as.data.frame(LSBC.mod3.cld)
-```
-
 ## 06.b Plot LSBC Cover Data
 
 ``` r
-lsbc_sum <- data %>%
-  group_by(Treatment, Season) %>%
+#### By treatment ####
+
+lsbc_sum_trt <- data %>%
+  group_by(Treatment) %>%
   summarise(Mean = mean(lsbc_cover), SD = sd(lsbc_cover)) %>%
-  mutate(SE = SD/sqrt(10)) ## 10 blocks with 1 rep of each treatment = 10 reps per tx per time period
-```
+  mutate(SE = SD/sqrt(30)) ## 10 blocks with 1 rep of each treatment = 10 reps per time period, 30 total per treatment
 
-    ## `summarise()` has grouped output by 'Treatment'. You can override using the
-    ## `.groups` argument.
-
-``` r
-lsbc_sum <- lsbc_sum %>%
+lsbc_sum_trt <- lsbc_sum_trt %>%
   mutate(ymin = Mean-SE,
          ymax = Mean+SE) 
 
 ## add cld letters from model 
 
-lsbc_sum <- lsbc_sum %>%
+lsbc_sum_trt <- lsbc_sum_trt %>%
   left_join(
-    LSBC.mod3.cld %>% 
-      dplyr::select(Treatment, Season, .group),
-    by = c("Treatment", "Season")
+    LSBC.mod3.cld_trt %>% 
+      dplyr::select(Treatment, .group),
+    by = c("Treatment")
   )
 
 #### Plot ####
 
-lc_colors = c("#56B4E9", "#009E73", "#D55E00")
+lc_colors = c("broadcast" = "#56B4E9", 
+              "capsule" = "#009E73", 
+              "control" = "#D55E00")
 
-lsbc_plot <- ggplot() +
+lsbc_plot_trt <- ggplot() +
   ylim(-1, 105) +
+  geom_violin(data  = data,
+              aes(x = Treatment, y = lsbc_cover, fill = Treatment),
+              color = NA,          
+              alpha = 0.2,        
+              width = 0.9,         
+              trim  = FALSE) +
   geom_jitter(data = data,
               aes(x = Treatment, y = lsbc_cover, color = Treatment),
               width = 0.2,
               alpha = 0.6,
               height = 0) +
-  geom_point(data = lsbc_sum,
+  geom_point(data = lsbc_sum_trt,
            aes(x = Treatment, y = Mean, color = Treatment),
              size = 3, 
              color = "black") +
-  geom_errorbar(data = lsbc_sum,
+  geom_errorbar(data = lsbc_sum_trt,
                 aes(x = Treatment,
                     ymin = Mean - SE,
                     ymax = Mean + SE),
                 width = 0.15,
                 linewidth = 0.6) +
- geom_text(data = lsbc_sum,
+ geom_text(data = lsbc_sum_trt,
           inherit.aes = FALSE,
-          x = lsbc_sum$Treatment,
-          y = lsbc_sum$ymax,
-          label = lsbc_sum$.group,
+          x = lsbc_sum_trt$Treatment,
+          y = lsbc_sum_trt$ymax,
+          label = lsbc_sum_trt$.group,
           vjust = -0.6,
           size = 5) +
-  facet_wrap(~ Season, ncol = 4) +
   scale_color_manual(values = lc_colors) +
+  scale_fill_manual(values = lc_colors) +
   ylab("Late-Successional Biocrust Cover (%)") +
   xlab(NULL) +
   theme_light() +
   theme(
-    strip.background = element_rect(fill = "black"),
-    strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black"),
     axis.text.y = element_text(size = 12, color = "black"),
     axis.title.y = element_text(size = 12, color = "black"),
     legend.position = "none"
   ) 
 
-lsbc_plot
+lsbc_plot_trt
 ```
 
-![](Capsule_Cover_Analysis_files/figure-gfm/LSBC%20plot%20capsules-1.png)<!-- -->
+    ## Warning: Removed 323 rows containing missing values or values outside the scale range
+    ## (`geom_violin()`).
 
-Seems to suggest that: 1. Initially, LS was actually higher in control
-plots 2. By Spring of 2025, LSBC cover was higher in broadcast and
-capsule plots, but the increase relative to control was not
-statistically significant 3. There was also not a statistically
-significant increase over time, BUT LC actually globally declined over
-the study –\> maybe just a bad time to be a biocrust!
+![](Capsule_Cover_Analysis_files/figure-gfm/LSBC%20plot%20capsules%20by%20treatment-1.png)<!-- -->
+
+``` r
+lsbc_trt_sqrt <- ggplot() +
+  ylim(-1, 10) +
+  geom_jitter(data = data,
+              aes(x = Treatment, y = sqrt(lsbc_cover), color = Treatment),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
+  geom_point(data = LSBC.mod3.cld_trt,
+           aes(x = Treatment, y = emmean, color = Treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = LSBC.mod3.cld_trt,
+                aes(x = Treatment,
+                    ymin = emmean - SE,
+                    ymax = emmean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = LSBC.mod3.cld_trt,
+          inherit.aes = FALSE,
+          x = LSBC.mod3.cld_trt$Treatment,
+          y = LSBC.mod3.cld_trt$upper.CL,
+          label = LSBC.mod3.cld_trt$.group,
+          vjust = -0.6,
+          size = 5) +
+  scale_color_manual(values = lc_colors) +
+  ylab("Square Root Late-Successional Biocrust Cover (%)") +
+  xlab(NULL) +
+  theme_light() +
+  theme(
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
+  ) 
+
+lsbc_trt_sqrt
+```
+
+![](Capsule_Cover_Analysis_files/figure-gfm/Plot%20on%20model%20scale%20just%20to%20see-1.png)<!-- -->
+
+The above plot just helps explain some of the apparent differences
+between model outputs and the raw data. The issue is that in the
+transformed data, control plots have a relatively much lower mean
+because the high variance gets squashed down but there are still a lot
+of zeros.
+
+``` r
+#### By treatment ####
+
+lsbc_sum_szn <- data %>%
+  group_by(Season) %>%
+  summarise(Mean = mean(lsbc_cover), SD = sd(lsbc_cover)) %>%
+  mutate(SE = SD/sqrt(30)) ## 10 blocks with 1 rep of each treatment (3 treatments) = 30 observations per season
+
+lsbc_sum_szn <- lsbc_sum_szn %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+lsbc_sum_szn <- lsbc_sum_szn %>%
+  left_join(
+    LSBC.mod3.cld_szn %>% 
+      dplyr::select(Season, .group),
+    by = c("Season")
+  )
+
+#### Plot ####
+
+szn_pal <- c( "#fbb4b9", "#f768a1", "#ae017e")
+
+lsbc_plot_szn <- ggplot() +
+  ylim(-1, 105) +
+  geom_violin(data  = data,
+              aes(x = Season, y = lsbc_cover, fill = Season),
+              color = NA,          
+              alpha = 0.2,        
+              width = 0.9,         
+              trim  = FALSE) +  
+  geom_jitter(data = data,
+              aes(x = Season, y = lsbc_cover, color = Season),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
+  geom_point(data = lsbc_sum_szn,
+           aes(x = Season, y = Mean, color = Season),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = lsbc_sum_szn,
+                aes(x = Season,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = lsbc_sum_szn,
+          inherit.aes = FALSE,
+          x = lsbc_sum_szn$Season,
+          y = lsbc_sum_szn$ymax,
+          label = lsbc_sum_szn$.group,
+          vjust = -0.6,
+          size = 5) +
+  scale_color_manual(values = szn_pal) +
+  scale_fill_manual(values = szn_pal) +
+  ylab("Late-Successional Biocrust Cover (%)") +
+  xlab(NULL) +
+  theme_light() +
+  theme(
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
+  ) 
+
+lsbc_plot_szn
+```
+
+    ## Warning: Removed 296 rows containing missing values or values outside the scale range
+    ## (`geom_violin()`).
+
+![](Capsule_Cover_Analysis_files/figure-gfm/LSBC%20plot%20capsules%20by%20season-1.png)<!-- -->
+
+Confirms that: 1) capsules have the highest cover when averaged over
+season. Capsules are also higher than broadcast. Broadcast is very
+slightly higher than control but the two are not statistically
+significantly different. 2) March 2024 had the highest cover across all
+treatments, with March 2025 significantly lower (Oct. 2024 was
+intermediate).
 
 # 07. BAMU Seedling Counts
 
@@ -2644,8 +2987,12 @@ bamu_sum <- data %>%
   mutate(SE = SD/sqrt(10)) ## 10 blocks with 1 rep of each treatment = 10 reps per tx per time period
 ```
 
-    ## `summarise()` has grouped output by 'Treatment'. You can override using the
-    ## `.groups` argument.
+    ## `summarise()` has regrouped the output.
+    ## ℹ Summaries were computed grouped by Treatment and Season.
+    ## ℹ Output is grouped by Treatment.
+    ## ℹ Use `summarise(.groups = "drop_last")` to silence this message.
+    ## ℹ Use `summarise(.by = c(Treatment, Season))` for per-operation grouping
+    ##   (`?dplyr::dplyr_by`) instead.
 
 ``` r
 bamu_sum <- bamu_sum %>%
@@ -2718,14 +3065,34 @@ cowplot.
 
 ``` r
 bsc_plot_all <- plot_grid(
-  lc_plot,
-  lsbc_plot,
+  lc_plot_trt,
+  lc_plot_szn,
+  lsbc_plot_trt,
+  lsbc_plot_szn,
   labels = "AUTO",
-  ncol = 1,
+  ncol = 2,
   align = "hv"
 )
+```
 
+    ## Warning: Removed 267 rows containing missing values or values outside the scale range
+    ## (`geom_violin()`).
+
+    ## Warning: Removed 178 rows containing missing values or values outside the scale range
+    ## (`geom_violin()`).
+
+    ## Warning: Removed 323 rows containing missing values or values outside the scale range
+    ## (`geom_violin()`).
+
+    ## Warning: Removed 296 rows containing missing values or values outside the scale range
+    ## (`geom_violin()`).
+
+``` r
 bsc_plot_all
 ```
 
 ![](Capsule_Cover_Analysis_files/figure-gfm/Stacked%20Crust%20Cover%20Graph-1.png)<!-- -->
+
+``` r
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/capsule_bsc.pdf", plot = bsc_plot_all, width = 10, height = 8)
+```

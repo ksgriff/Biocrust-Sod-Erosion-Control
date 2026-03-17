@@ -6,12 +6,22 @@ output: github_document
 ---
 
 ```{r setup, include=FALSE}
+library(here)
+
+# Print these for debugging (they won't appear in final output)
+message("Working directory: ", getwd())
+message("here root: ", here::here())
+
+knitr::opts_knit$set(root.dir = here::here())
+```
+
+```{r, include=FALSE}
 knitr::opts_chunk$set(echo = TRUE)
 ```
 
 ## 00.a Data Uploads
 
-```{r, echo=FALSE}
+```{r}
 
 ## Raw data file 
 data <- read.csv("01_DATA_FILES/CAPSULE_DATA.csv")
@@ -19,7 +29,7 @@ data <- read.csv("01_DATA_FILES/CAPSULE_DATA.csv")
     
 ## 00.b Load Packages
 
-```{r, include=FALSE}
+```{r}
 
 library(tidyverse)
 library(lme4)

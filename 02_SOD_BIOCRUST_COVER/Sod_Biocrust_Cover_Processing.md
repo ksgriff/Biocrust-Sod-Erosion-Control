@@ -1,11 +1,99 @@
 Sod_Biocrust_Cover_Processing
 ================
 Keven Griffen
-2026-02-25
+2026-03-17
 
 ## 00.a Data Uploads
 
+``` r
+## Raw data file 
+sod_data <- read.csv("01_DATA_FILES/Sod_Data_Raw.csv")
+```
+
 ## 00.b Load Packages
+
+``` r
+library(tidyverse)
+```
+
+    ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
+    ## ✔ dplyr     1.2.0     ✔ readr     2.1.5
+    ## ✔ forcats   1.0.0     ✔ stringr   1.6.0
+    ## ✔ ggplot2   4.0.0     ✔ tibble    3.3.0
+    ## ✔ lubridate 1.9.3     ✔ tidyr     1.3.1
+    ## ✔ purrr     1.2.0     
+    ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
+    ## ✖ dplyr::filter() masks stats::filter()
+    ## ✖ dplyr::lag()    masks stats::lag()
+    ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
+
+``` r
+library(lme4)
+```
+
+    ## Loading required package: Matrix
+    ## 
+    ## Attaching package: 'Matrix'
+    ## 
+    ## The following objects are masked from 'package:tidyr':
+    ## 
+    ##     expand, pack, unpack
+
+``` r
+library(lmerTest)
+```
+
+    ## 
+    ## Attaching package: 'lmerTest'
+    ## 
+    ## The following object is masked from 'package:lme4':
+    ## 
+    ##     lmer
+    ## 
+    ## The following object is masked from 'package:stats':
+    ## 
+    ##     step
+
+``` r
+library(glmmTMB)
+library(emmeans)
+library(DHARMa)
+```
+
+    ## This is DHARMa 0.4.7. For overview type '?DHARMa'. For recent changes, type news(package = 'DHARMa')
+
+``` r
+library(multcomp)
+```
+
+    ## Loading required package: mvtnorm
+    ## Loading required package: survival
+    ## Loading required package: TH.data
+    ## Loading required package: MASS
+    ## 
+    ## Attaching package: 'MASS'
+    ## 
+    ## The following object is masked from 'package:dplyr':
+    ## 
+    ##     select
+    ## 
+    ## 
+    ## Attaching package: 'TH.data'
+    ## 
+    ## The following object is masked from 'package:MASS':
+    ## 
+    ##     geyser
+
+``` r
+library(cowplot)
+```
+
+    ## 
+    ## Attaching package: 'cowplot'
+    ## 
+    ## The following object is masked from 'package:lubridate':
+    ## 
+    ##     stamp
 
 # 01. Analysis Approach
 
@@ -978,8 +1066,12 @@ tot.BSC_onSOd_sum <- OnSod_dat %>%
   mutate(SE = SD/sqrt(20))
 ```
 
-    ## `summarise()` has grouped output by 'Plot_treatment'. You can override using
-    ## the `.groups` argument.
+    ## `summarise()` has regrouped the output.
+    ## ℹ Summaries were computed grouped by Plot_treatment and Season.
+    ## ℹ Output is grouped by Plot_treatment.
+    ## ℹ Use `summarise(.groups = "drop_last")` to silence this message.
+    ## ℹ Use `summarise(.by = c(Plot_treatment, Season))` for per-operation grouping
+    ##   (`?dplyr::dplyr_by`) instead.
 
 ``` r
 tot.BSC_onSOd_sum <- tot.BSC_onSOd_sum %>%
@@ -1865,8 +1957,12 @@ LSBC_onSOd_sum <- OnSod_dat %>%
   mutate(SE = SD/sqrt(20))
 ```
 
-    ## `summarise()` has grouped output by 'Plot_treatment'. You can override using
-    ## the `.groups` argument.
+    ## `summarise()` has regrouped the output.
+    ## ℹ Summaries were computed grouped by Plot_treatment and Season.
+    ## ℹ Output is grouped by Plot_treatment.
+    ## ℹ Use `summarise(.groups = "drop_last")` to silence this message.
+    ## ℹ Use `summarise(.by = c(Plot_treatment, Season))` for per-operation grouping
+    ##   (`?dplyr::dplyr_by`) instead.
 
 ``` r
 LSBC_onSOd_sum <- LSBC_onSOd_sum %>%
@@ -2681,8 +2777,12 @@ total_btw_sum <- Between_dat %>%
   mutate(SE = SD/sqrt(15))
 ```
 
-    ## `summarise()` has grouped output by 'Subplot_Treatment'. You can override using
-    ## the `.groups` argument.
+    ## `summarise()` has regrouped the output.
+    ## ℹ Summaries were computed grouped by Subplot_Treatment and Season.
+    ## ℹ Output is grouped by Subplot_Treatment.
+    ## ℹ Use `summarise(.groups = "drop_last")` to silence this message.
+    ## ℹ Use `summarise(.by = c(Subplot_Treatment, Season))` for per-operation
+    ##   grouping (`?dplyr::dplyr_by`) instead.
 
 ``` r
 total_btw_sum <- total_btw_sum %>%
@@ -3270,8 +3370,12 @@ LS_btw_sum <- Between_dat %>%
   mutate(SE = SD/sqrt(15))
 ```
 
-    ## `summarise()` has grouped output by 'Subplot_Treatment'. You can override using
-    ## the `.groups` argument.
+    ## `summarise()` has regrouped the output.
+    ## ℹ Summaries were computed grouped by Subplot_Treatment and Season.
+    ## ℹ Output is grouped by Subplot_Treatment.
+    ## ℹ Use `summarise(.groups = "drop_last")` to silence this message.
+    ## ℹ Use `summarise(.by = c(Subplot_Treatment, Season))` for per-operation
+    ##   grouping (`?dplyr::dplyr_by`) instead.
 
 ``` r
 LS_btw_sum <- LS_btw_sum %>%
@@ -3625,7 +3729,7 @@ ggplot(lsbc_long,
   theme_light()
 ```
 
-![](Sod_Biocrust_Cover_Processing_files/figure-gfm/unnamed-chunk-3-1.png)<!-- -->
+![](Sod_Biocrust_Cover_Processing_files/figure-gfm/unnamed-chunk-4-1.png)<!-- -->
 
 ``` r
 #### It seems like cover *should* be highest in Spring 2024 based on this. Why isn't it? 
@@ -3654,7 +3758,7 @@ ggplot(NH_long,
   theme_light()
 ```
 
-![](Sod_Biocrust_Cover_Processing_files/figure-gfm/unnamed-chunk-3-2.png)<!-- -->
+![](Sod_Biocrust_Cover_Processing_files/figure-gfm/unnamed-chunk-4-2.png)<!-- -->
 
 The issue is an increase in **gravel** in 2025. This is unlikely to be a
 real phenomenon and more likely reflects observer biases.
@@ -4092,8 +4196,12 @@ bsc_all_onSOd_sum <- OnSod_dat %>%
   mutate(SE = SD/sqrt(20))
 ```
 
-    ## `summarise()` has grouped output by 'Plot_treatment'. You can override using
-    ## the `.groups` argument.
+    ## `summarise()` has regrouped the output.
+    ## ℹ Summaries were computed grouped by Plot_treatment and Season.
+    ## ℹ Output is grouped by Plot_treatment.
+    ## ℹ Use `summarise(.groups = "drop_last")` to silence this message.
+    ## ℹ Use `summarise(.by = c(Plot_treatment, Season))` for per-operation grouping
+    ##   (`?dplyr::dplyr_by`) instead.
 
 ``` r
 bsc_all_onSOd_sum <- bsc_all_onSOd_sum %>%
@@ -4507,8 +4615,12 @@ bsc_all_btw_sum <- Between_dat %>%
   mutate(SE = SD/sqrt(15))
 ```
 
-    ## `summarise()` has grouped output by 'Plot_treatment'. You can override using
-    ## the `.groups` argument.
+    ## `summarise()` has regrouped the output.
+    ## ℹ Summaries were computed grouped by Plot_treatment and Season.
+    ## ℹ Output is grouped by Plot_treatment.
+    ## ℹ Use `summarise(.groups = "drop_last")` to silence this message.
+    ## ℹ Use `summarise(.by = c(Plot_treatment, Season))` for per-operation grouping
+    ##   (`?dplyr::dplyr_by`) instead.
 
 ``` r
 bsc_all_btw_sum <- bsc_all_btw_sum %>%
@@ -5007,8 +5119,12 @@ ls_onSOd_sum <- OnSod_dat %>%
   mutate(SE = SD/sqrt(20))
 ```
 
-    ## `summarise()` has grouped output by 'Plot_treatment'. You can override using
-    ## the `.groups` argument.
+    ## `summarise()` has regrouped the output.
+    ## ℹ Summaries were computed grouped by Plot_treatment and Season.
+    ## ℹ Output is grouped by Plot_treatment.
+    ## ℹ Use `summarise(.groups = "drop_last")` to silence this message.
+    ## ℹ Use `summarise(.by = c(Plot_treatment, Season))` for per-operation grouping
+    ##   (`?dplyr::dplyr_by`) instead.
 
 ``` r
 ls_onSOd_sum <- ls_onSOd_sum %>%
@@ -5344,8 +5460,12 @@ ls_btw_sum <- Between_dat %>%
   mutate(SE = SD/sqrt(15))
 ```
 
-    ## `summarise()` has grouped output by 'Plot_treatment'. You can override using
-    ## the `.groups` argument.
+    ## `summarise()` has regrouped the output.
+    ## ℹ Summaries were computed grouped by Plot_treatment and Season.
+    ## ℹ Output is grouped by Plot_treatment.
+    ## ℹ Use `summarise(.groups = "drop_last")` to silence this message.
+    ## ℹ Use `summarise(.by = c(Plot_treatment, Season))` for per-operation grouping
+    ##   (`?dplyr::dplyr_by`) instead.
 
 ``` r
 ls_btw_sum <- ls_btw_sum %>%

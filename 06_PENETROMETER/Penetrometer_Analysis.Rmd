@@ -1,0 +1,365 @@
+---
+title: "Penetrometer_Analysis"
+author: "Helen Rowe"
+date: "`r Sys.Date()`"
+output: github_document
+---
+
+```{r setup, include=FALSE}
+library(here)
+
+message("Working directory: ", getwd())
+message("here root: ", here::here())
+
+knitr::opts_knit$set(root.dir = here::here())
+```
+
+```{r, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## 00.a Data Uploads
+
+```{r}
+## Raw data file (just frame data, need to recalculate metrics)
+torvane_penetrometer <- read.csv("01_DATA_FILES/torvane_penetrometer.csv")
+```
+
+## 00.b Load Packages
+
+```{r}
+
+library(lme4)
+library(lmerTest)
+library(ggplot2)
+library(readr)
+library(dplyr)
+library(emmeans)
+library(multcompView)
+library(tidyverse)
+library(lubridate)
+
+```
+
+# 01. Analysis Overview
+
+All analysis prepared by Helen Rowe & Darren Olney. 
+
+Final graphs prepared by Keven Griffen. 
+
+# 02. Data Cleaning and Prep
+
+```{r cleaning}
+
+summary(torvane_penetrometer)
+
+na.omit(torvane_penetrometer)
+
+## assign factors where needed
+
+torvane_penetrometer <-within(torvane_penetrometer, {
+  
+  plot<-factor(Plot) 
+  subplot<-factor(Subplot) 
+  treatment<-factor(Treatment) 
+  block<-factor(Block)
+  date<-factor(Date)})
+
+## recheck 
+summary(torvane_penetrometer)
+
+#check the structure of the dataset
+str(torvane_penetrometer)
+
+```
+
+# 03. Mixed Models & Analysis
+
+Fit linear mixed-effects model with interaction. ALTPenetrometer is the corrected penetrometer data. It caps the spins at 5.
+
+The problem with ALT penetrometer is that there's low variation at the high end, so then there's not homogeneity of variance.
+
+```{r Model fitting}
+
+m1Pen <- lmer(ALTPenetrometer ~ date * treatment +(1|block/subplot), data=torvane_penetrometer)
+anova(m1Pen)
+plot(m1Pen) #terrible resids ">"
+
+
+m2PenSQ <- lmer(sqrt(ALTPenetrometer) ~ date * treatment +(1|block/subplot), data=torvane_penetrometer)
+anova(m2PenSQ)
+plot(m2PenSQ) #still terrible
+
+m3PenSLOG <- lmer(log(ALTPenetrometer+1) ~ date * treatment +(1|block/subplot), data=torvane_penetrometer)
+anova(m3PenSLOG)
+plot(m3PenSLOG) #still terrible
+
+#transform to arcsin
+torvane_penetrometer3 <- torvane_penetrometer %>%
+  mutate(ALTPenetrometer2 = ALTPenetrometer/5) %>%
+  mutate(ALTPenetrometer_asin = asin(sqrt(ALTPenetrometer2))) 
+summary(torvane_penetrometer3)
+
+
+m4PenArcsin <- lmer(ALTPenetrometer_asin ~ date * treatment +(1|block/subplot), data=torvane_penetrometer3)
+anova(m4PenArcsin)
+plot(m4PenArcsin) #much better but has a weird line jutting up in the middle.
+
+```
+
+Selected m4PenArcsin as the best fitting model. 
+
+Prelim plots below: 
+
+```{r Prelim plots & post-hoc analyses}
+
+#### prelim plots ####
+
+torvane_penetrometer <- torvane_penetrometer %>%
+  mutate(
+    treatment = dplyr::recode(
+      treatment,
+      Treated = "Sod",
+      Control = "No sod"
+    )
+  )
+
+summary(torvane_penetrometer)
+
+#box plot
+treatment_year_boxplot <- ggplot(data = torvane_penetrometer, aes(x = treatment, y = ALTPenetrometer, fill = treatment)) +
+  geom_boxplot() +
+  facet_grid(~date)+
+  labs(
+    x = "Treatment",
+    y = "Penetrometer (kg/cm2)"
+  )+
+  
+  theme_light() +
+  theme(legend.position = "none")
+
+treatment_year_boxplot
+
+#### Post-hoc Tukey's Tests ####
+
+# Estimated marginal means for the interaction
+emm <- emmeans(m4PenArcsin, ~ date * treatment)
+
+# Tukey-adjusted pairwise comparisons
+pairs(emm, adjust = "tukey")
+
+emm_int <- emmeans(m4PenArcsin, ~ date * treatment)
+cld(emm_int, adjust = "tukey")
+
+##get letters for each date
+
+emm_letters <- emmeans(m4PenArcsin, ~ treatment | date)
+
+letters_df <- cld(
+  emm_letters,
+  adjust = "tukey",
+  Letters = letters
+) %>%
+  mutate(.group = gsub(" ", "", .group))
+
+letters_df <- letters_df %>%
+  mutate(treatment = dplyr::recode(
+      treatment,
+      Treated = "Sod",
+      Control = "No sod"
+    )
+  )
+
+## create y postions for letters
+letter_positions <- torvane_penetrometer %>%
+  group_by(date, treatment) %>%
+  summarise(
+    y_pos = max(ALTPenetrometer, na.rm = TRUE) + 0.2,
+    .groups = "drop"
+  )
+
+##join positions to letters
+
+letters_plot <- letters_df %>%
+  left_join(letter_positions, by = c("date", "treatment"))
+
+letters_plot <- letters_plot %>%
+  mutate(treatment = dplyr::recode(
+      treatment,
+      Treated = "Sod",
+      Control = "No sod"
+    )
+  )
+
+#### Add letters to plot ####
+
+treatment_year_boxplot +
+  geom_text(
+    data = letters_plot,
+    aes(
+      x = treatment,
+      y = y_pos,
+      label = .group
+    ),
+    inherit.aes = FALSE,
+    size = 5
+  )
+
+```
+
+Now we can create our finalized figures. 
+
+# 04. Publication Figs
+
+```{r Plot prep}
+
+ero_pal <- c(
+  "No sod" = "#7b3294",
+  "Sod" = "#008837"
+)
+
+#### Calculate mean and SE for each Season and Treatment combo ####
+
+## Create new column for Date as month. year 
+
+torvane_penetrometer <- torvane_penetrometer %>%
+  mutate(
+    Date_leg = case_when(
+      Date == "12/17/2023" ~ "Dec. 2023",
+      Date == "2/1/2025" ~ "Feb. 2025")) %>%
+  mutate(Date_leg = as.factor(Date_leg))
+
+pen_sum <- torvane_penetrometer %>%
+  group_by(Date_leg, treatment) %>%
+  summarise(
+    mean = mean(ALTPenetrometer, na.rm = TRUE),
+    SD   = sd(ALTPenetrometer, na.rm = TRUE),
+    n    = n(),
+    SE   = SD / sqrt(n),
+    .groups = "drop"
+  )
+
+pen_sum <- pen_sum %>%
+  mutate(ymin = mean-SE,
+         ymax = mean+SE) 
+
+## join letters df 
+
+letters_df <- letters_df %>%
+  mutate(
+    Date_leg = case_when(
+      date == "12/17/2023" ~ "Dec. 2023",
+      date == "2/1/2025" ~ "Feb. 2025")) %>%
+  mutate(Date_leg = as.factor(Date_leg)) %>%
+  dplyr::select(-date)
+
+pen_sum <- pen_sum %>%
+  left_join(
+    letters_df %>% 
+      dplyr::select(treatment, Date_leg, .group),
+    by = c("treatment", "Date_leg")
+  )
+
+```
+
+Create plots
+
+```{r pub plots}
+
+pen_plot <- ggplot() +
+  ylim(0, 5) +
+  geom_jitter(data = torvane_penetrometer,
+              aes(x = treatment, y = ALTPenetrometer, color = treatment),
+              width = 0.2,
+              alpha = 0.5,
+              height = 0) +
+  geom_point(data = pen_sum,
+           aes(x = treatment, y = mean, color = treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = pen_sum,
+                aes(x = treatment,
+                    ymin = mean - SE,
+                    ymax = mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = pen_sum,
+          inherit.aes = FALSE,
+          x = pen_sum$treatment,
+          y = pen_sum$ymax,
+          label = pen_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Date_leg, ncol = 2) +
+  scale_color_manual(values = ero_pal) +
+  ylab("Penetration Resistance (kg/cm2)") +
+  xlab(NULL) +
+  labs(
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    legend.position = "none"
+  )
+
+pen_plot
+
+#### Could also try it as a violin plot to show point densities? ####
+
+pen_plot_violin <- ggplot() +
+  ylim(0, 6) +
+  geom_violin(
+    data = torvane_penetrometer,
+    aes(x = treatment, y = ALTPenetrometer, fill = treatment),
+    alpha = 0.2,
+    width = 0.8,
+    trim = FALSE,
+    color = NA
+  ) +
+  geom_jitter(data = torvane_penetrometer,
+              aes(x = treatment, y = ALTPenetrometer, color = treatment),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
+  geom_point(data = pen_sum,
+           aes(x = treatment, y = mean, color = treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = pen_sum,
+                aes(x = treatment,
+                    ymin = mean - SE,
+                    ymax = mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = pen_sum,
+          inherit.aes = FALSE,
+          x = pen_sum$treatment,
+          y = pen_sum$ymax,
+          label = pen_sum$.group,
+          vjust = -0.6,
+          size = 5) +
+  facet_wrap(~ Date_leg, ncol = 2) +
+  scale_color_manual(values = ero_pal) +
+  scale_fill_manual(values = ero_pal) +
+  ylab("Penetration Resistance (kg/cm2)") +
+  xlab(NULL) +
+  labs(
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    legend.position = "none"
+  )
+
+pen_plot_violin
+
+```
+

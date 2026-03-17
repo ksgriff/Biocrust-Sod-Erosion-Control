@@ -14,7 +14,7 @@ knitr::opts_chunk$set(echo = TRUE)
 ```{r, echo=FALSE}
 
 ## Raw data file (just frame data, need to recalculate metrics)
-sod_data <- read.csv("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/SRP_Erosion_Ctrl/01_CLEANED_DATA/Sod_Data_Raw.csv")
+sod_data <- read.csv("01_DATA_FILES/Sod_Data_Raw.csv")
 ```
     
 ## 00.b Load Packages
@@ -30,6 +30,7 @@ library(DHARMa)
 library(multcomp)
 library(cowplot)
 library(effects)
+library(gtsummary)
 
 ```
 
@@ -319,42 +320,73 @@ plot(mod1) ## funnel-shaped residuals maybe?
 qqnorm(resid(mod1))
 qqline(resid(mod1), col = "hotpink") ## high variance at highest end
 
-#### Square root transform ####
+#### try with random effect for plot, too ####
 
-mod2 <- lmer(sqrt(Plant_cover) ~ Plot_treatment+ (1|Block),
+mod2 <- lmer(Plant_cover ~ Plot_treatment+ (1|Block/Plot),
              data = OnSod_plants)
 
 summary(mod2)
-AIC(mod2) ## 75.6885
+AIC(mod2) ## 189.850
 
 ## post-hoc
 
-plot(mod2) ## moderately better
+# look at residuals vs. fitted
+plot(mod2) ## a little funnel shaped
 
+# assess residual normality
 qqnorm(resid(mod2))
-qqline(resid(mod2), col = "blue") ## way better
+qqline(resid(mod2), col = "green") ## fit is better!
+
+#### Square root transform ####
+
+mod3 <- lmer(sqrt(Plant_cover) ~ Plot_treatment+ (1|Block),
+             data = OnSod_plants)
+
+summary(mod3)
+AIC(mod3) ## 75.6885
+
+## post-hoc
+
+plot(mod3) ## moderately better
+
+qqnorm(resid(mod3))
+qqline(resid(mod3), col = "blue") ## way better
  
+#### square root with random effect for plot
+
+mod4 <- lmer(sqrt(Plant_cover) ~ Plot_treatment+ (1|Block/Plot),
+             data = OnSod_plants)
+
+summary(mod4)
+AIC(mod4) ## 79.91075
+
+## post-hoc
+
+plot(mod4) ## moderately better
+
+qqnorm(resid(mod4))
+qqline(resid(mod4), col = "red")
 ```
 
 
-Model two fits significantly better. 
+Model two is the best-fitting, but if we need to include nested random effect then model 4 is the best-fitting. 
 
 ```{r emmeans and tukey tests for OnSod plants}
 
-anova(mod2)
+anova(mod4)
 
 #### estimate marginal means for each treatment ####
 
-emm_trt <- emmeans(mod2, ~ Plot_treatment)
+emm_trt <- emmeans(mod4, ~ Plot_treatment)
 
 ## tukey-adjusted pairwise comparisons
 pairs(emm_trt, adjust = "tukey")
 
 ## generate cld for figures
-mod2_cld <- cld(emm_trt, Letters = letters)
+mod4_cld <- cld(emm_trt, Letters = letters)
 
 # cleanup by removing the spaces in front of letters
-mod2_cld$.group <- trimws(mod2_cld$.group)
+mod4_cld$.group <- trimws(mod4_cld$.group)
 ```
 
 Plot outcome with letters. 
@@ -374,7 +406,7 @@ OS_plant_sum <- OS_plant_sum %>%
 
 OS_plant_sum <- OS_plant_sum %>%
   left_join(
-    mod2_cld %>% 
+    mod4_cld %>% 
       dplyr::select(Plot_treatment, .group),
     by = "Plot_treatment"
   )
@@ -437,9 +469,9 @@ plants_on
 
 ```{r LMM between sod plants}
 
-#### Build LM for Total BSC ~ Plot_treatment*Season + (1|Block/Plot) ####
+#### Build LM for Plants ~ treatment + (1|Block/Plot) ####
 
-btw.mod1 <- lmer(Plant_cover ~ Subplot_Treatment + (1|Block),
+btw.mod1 <- lmer(Plant_cover ~ Subplot_Treatment + (1|Block/Plot),
              data = Between_plants)
 
 summary(btw.mod1)
@@ -458,11 +490,11 @@ hist(Between_plants$Plant_cover) ## right-skew
 
 #### Try square root transform ####
 
-btw.mod2 <- lmer(sqrt(Plant_cover) ~ Subplot_Treatment + (1|Block),
+btw.mod2 <- lmer(sqrt(Plant_cover) ~ Subplot_Treatment + (1|Block/Plot),
              data = Between_plants)
 
 summary(btw.mod2)
-AIC(btw.mod2) ## 74.996
+AIC(btw.mod2) ## 76.996
 
 ## post-hoc tests
 
@@ -477,7 +509,7 @@ Between_plants <- Between_plants %>%
   mutate(plants_prop = Plant_cover/100) %>%
   mutate(asin_plants = asin(sqrt(plants_prop)))
 
-btw.mod3 <- lmer(asin_plants ~ Subplot_Treatment + (1|Block),
+btw.mod3 <- lmer(asin_plants ~ Subplot_Treatment + (1|Block/Plot),
              data = Between_plants)
 
 summary(btw.mod3)
@@ -597,7 +629,7 @@ So, now we want to see whether % plant cover changes in response to % total BSC 
 
 #### Start with Raw Data ####
 
-reg1 <- lmer(Plant_cover ~ total_BSC_cover*Plot_treatment + (1|Block),
+reg1 <- lmer(Plant_cover ~ total_BSC_cover*Plot_treatment + (1|Block/Plot),
              data = OnSod_plants)
 
 summary(reg1)
@@ -612,6 +644,15 @@ qqline(resid(reg1), col = "blue") ## a few high values at high tail
 ```
 
 I actually think that this looks fairly good. What we want to do now is to plot the predicted values and fitted line for each treatment. 
+
+```{r create table of results from regression for total on}
+
+## anova ##
+
+anova(reg1) ## slope of total bsc and interaction is not significantly different from zero
+
+```
+
 
 ***NO significant differences or correlations***
 
@@ -699,7 +740,7 @@ Okay, now we repeat the process with between-sod total BSC
 
 #### Start with Raw Data ####
 
-btw.reg1 <- lmer(Plant_cover ~ total_BSC_cover*Plot_treatment + (1|Block),
+btw.reg1 <- lmer(Plant_cover ~ total_BSC_cover*Plot_treatment + (1|Block/Plot),
              data = Between_plants)
 
 summary(btw.reg1)
@@ -713,7 +754,7 @@ qqline(resid(btw.reg1), col = "blue") ## fit at upper end is poor
 
 #### square root transform response? ####
 
-btw.reg2 <- lmer(sqrt(Plant_cover) ~ total_BSC_cover*Plot_treatment + (1|Block),
+btw.reg2 <- lmer(sqrt(Plant_cover) ~ total_BSC_cover*Plot_treatment + (1|Block/Plot),
              data = Between_plants)
 
 summary(btw.reg2)
@@ -727,7 +768,7 @@ qqline(resid(btw.reg2), col = "purple") ## same issue at top end and now bottom 
 
 #### sqrt bsc cover too? ####
 
-btw.reg3 <- lmer(sqrt(Plant_cover) ~ sqrt(total_BSC_cover)*Plot_treatment + (1|Block),
+btw.reg3 <- lmer(sqrt(Plant_cover) ~ sqrt(total_BSC_cover)*Plot_treatment + (1|Block/Plot),
              data = Between_plants)
 
 summary(btw.reg3)
@@ -743,10 +784,16 @@ qqline(resid(btw.reg3), col = "hotpink") ## worse
 
 For now keep to untransformed data? Fit is not awful. Proceed with btw1. 
 
-***Treatment (Sod) and Total_BSC_cover $x$ Sod are significant at p < 0.1***
+***Treatment (Sod) and Total_BSC_cover $x$ Sod are marginally significant ***
 
 
 ```{r predict values and plot total bsc for Betweens}
+
+## anova
+
+anova(btw.reg1)
+
+## pred grid
 
 btw1.preds <- expand.grid(
   total_BSC_cover = seq(min(Between_plants$total_BSC_cover, na.rm = TRUE),
@@ -829,7 +876,7 @@ Now we can look at late-successional biocrust cover.
 
 #### Start with Raw Data ####
 
-ls1 <- lmer(Plant_cover ~ LSBC_cover*Plot_treatment + (1|Block),
+ls1 <- lmer(Plant_cover ~ LSBC_cover*Plot_treatment + (1|Block/Plot),
              data = OnSod_plants)
 
 summary(ls1)
@@ -846,6 +893,12 @@ qqline(resid(ls1), col = "blue") ## a few high values at high tail
 I'm gonna say that's good enough based on previous acceptable models.
 
 ```{r predict values and plot lsbc for OnSod}
+
+## anova 
+
+anova(ls1)
+
+## preds
 
 ls1.preds <- expand.grid(
   LSBC_cover = seq(min(OnSod_plants$LSBC_cover, na.rm = TRUE),
@@ -928,7 +981,7 @@ Last one is late-successional cover vs. plants between sods.
 
 #### Start with Raw Data ####
 
-ls.btw.1 <- lmer(Plant_cover ~ LSBC_cover*Plot_treatment + (1|Block),
+ls.btw.1 <- lmer(Plant_cover ~ LSBC_cover*Plot_treatment + (1|Block/Plot),
              data = Between_plants)
 
 summary(ls.btw.1)
@@ -955,6 +1008,12 @@ r2(ls.btw.1)
 Plot and get predicted values. 
 
 ```{r predict values and plot LSBC for Betweens}
+
+## anova
+
+anova(ls.btw.1)
+
+## preds
 
 ls.btw.preds <- expand.grid(
   LSBC_cover = seq(min(Between_plants$LSBC_cover, na.rm = TRUE),
@@ -1086,7 +1145,7 @@ ggplot(between_plants_filt, aes(y = Plant_cover, fill = Plot_treatment)) +
 
 ```{r}
 
-ls.btw.rem <- lmer(Plant_cover ~ LSBC_cover*Plot_treatment + (1|Block),
+ls.btw.rem <- lmer(Plant_cover ~ LSBC_cover*Plot_treatment + (1|Block/Plot),
              data = between_plants_filt)
 
 summary(ls.btw.rem)
@@ -1102,7 +1161,7 @@ qqline(resid(ls.btw.rem), col = "blue") ## fit looking a little worse -- squirre
 
 #### try a sqrt transform of response? ####
 
-ls.btw.rem2 <- lmer(sqrt(Plant_cover) ~ LSBC_cover*Plot_treatment + (1|Block),
+ls.btw.rem2 <- lmer(sqrt(Plant_cover) ~ LSBC_cover*Plot_treatment + (1|Block/Plot),
              data = between_plants_filt)
 
 summary(ls.btw.rem2)
@@ -1116,7 +1175,7 @@ qqline(resid(ls.btw.rem2), col = "purple") ## actually somewhat better
 
 #### sqrt transform lsbc cover, too ####
 
-ls.btw.rem3 <- lmer(sqrt(Plant_cover) ~ sqrt(LSBC_cover)*Plot_treatment + (1|Block),
+ls.btw.rem3 <- lmer(sqrt(Plant_cover) ~ sqrt(LSBC_cover)*Plot_treatment + (1|Block/Plot),
              data = between_plants_filt)
 
 summary(ls.btw.rem3)
@@ -1138,7 +1197,7 @@ So, for LSBC, no matter how you slice it, the effect of lsbc*treatment remains s
 
 ```{r}
 
-btw.rem1 <- lmer(Plant_cover ~ total_BSC_cover*Plot_treatment + (1|Block),
+btw.rem1 <- lmer(Plant_cover ~ total_BSC_cover*Plot_treatment + (1|Block/Plot),
              data = between_plants_filt)
 
 summary(btw.rem1)
@@ -1154,7 +1213,7 @@ qqline(resid(btw.rem1), col = "hotpink") ## fit is poor
 
 #### sqrt plant cover ####
 
-btw.rem2 <- lmer(sqrt(Plant_cover) ~ total_BSC_cover*Plot_treatment + (1|Block),
+btw.rem2 <- lmer(sqrt(Plant_cover) ~ total_BSC_cover*Plot_treatment + (1|Block/Plot),
              data = between_plants_filt)
 
 summary(btw.rem2)
@@ -1168,7 +1227,7 @@ qqline(resid(btw.rem2), col = "purple") ## not any better
 
 #### sqrt bsc cover too ####
 
-btw.rem3 <- lmer(sqrt(Plant_cover) ~ sqrt(total_BSC_cover)*Plot_treatment + (1|Block),
+btw.rem3 <- lmer(sqrt(Plant_cover) ~ sqrt(total_BSC_cover)*Plot_treatment + (1|Block/Plot),
              data = between_plants_filt)
 
 summary(btw.rem3)
@@ -1179,6 +1238,58 @@ plot(btw.rem3) ## looks fine
 
 qqnorm(resid(btw.rem3))
 qqline(resid(btw.rem3), col = "green") ## still bad, just use OG data. 
+
+```
+
+# 13. Corrall all anova comparisons together for quick access
+
+## Outlier Inclusive Models
+
+```{r all anovas w outlier included}
+
+## Total on
+anova(reg1)
+
+anova(reg1) %>% 
+  as.data.frame() %>% 
+  write.csv(file = "/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/F-Tables/reg1_anova.csv")
+
+## Total between
+anova(btw.reg1)
+
+anova(btw.reg1) %>% 
+  as.data.frame() %>% 
+  write.csv(file = "/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/F-Tables/btw.reg1_anova.csv")
+
+## LSBC on
+anova(ls1)
+
+anova(ls1) %>% 
+  as.data.frame() %>% 
+  write.csv(file = "/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/F-Tables/ls1_anova.csv")
+
+## LSBC between
+anova(ls.btw.1)
+
+anova(ls.btw.1) %>% 
+  as.data.frame() %>% 
+  write.csv(file = "/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/F-Tables/ls.btw.1_anova.csv")
+
+
+```
+
+Easy access to comparison with outliers removed: 
+
+## Outliers excluded
+
+```{r}
+
+## total between 
+anova(btw.rem1)
+
+
+## LSBC between 
+anova(ls.btw.rem)
 
 ```
 

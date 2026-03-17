@@ -13,8 +13,8 @@ knitr::opts_chunk$set(echo = TRUE)
 
 ```{r, echo=FALSE}
 
-## Raw data file (just frame data, need to recalculate metrics)
-sod_data <- read.csv("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/SRP_Erosion_Ctrl/01_CLEANED_DATA/Sod_Data_Raw.csv")
+## Raw data file 
+sod_data <- read.csv("01_DATA_FILES/Sod_Data_Raw.csv")
 ```
     
 ## 00.b Load Packages

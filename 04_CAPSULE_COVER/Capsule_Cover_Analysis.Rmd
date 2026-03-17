@@ -14,8 +14,7 @@ knitr::opts_chunk$set(echo = TRUE)
 ```{r, echo=FALSE}
 
 ## Raw data file 
-data <- read.csv("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/SRP_Erosion_Ctrl/01_CLEANED_DATA/CAPSULE_DATA.csv")
-
+data <- read.csv("01_DATA_FILES/CAPSULE_DATA.csv")
 ```
     
 ## 00.b Load Packages
@@ -321,9 +320,26 @@ plot(LC_mod3) ## a little weird but look okay
 qqnorm(resid(LC_mod3))
 qqline(resid(LC_mod3), col = "hotpink") ## Fit here is better 
 
+## interaction is not significant --remove?
+
+LC_mod4 <- lmer(asin_lc ~ Treatment + Season + (1|Block),
+                data = data) ## make sure it's the same as Helen's syntax, just in case 
+
+summary(LC_mod4)
+AIC(LC_mod4)
+
+## post-hoc tests
+
+plot(LC_mod4) ## a little weird but look okay
+
+qqnorm(resid(LC_mod4))
+qqline(resid(LC_mod4), col = "green")
+
+anova(LC_mod3, LC_mod4)
+
 ```
 
-Asin fits better. 
+Asin without interaction fits better. 
 
 ```{r Audit differences between my data and Helens}
 
@@ -343,36 +359,51 @@ data %>%
 
 There are a few places where there were errors in the pre-calculated "total cover" columns in excel that have been rectified in my script. Keep going with the columns calculated in-script (errors corrected). 
 
-***LC_mod3 is thus the best fitting model***
+***LC_mod4 is thus the best fitting model***
 
 Get estimated marginal means and differences between treatments for LC_mod3.
 
 ```{r Post-Hoc Analyses for LC}
 
-anova(LC_mod3)
+anova(LC_mod4)
 
 #### Model-scale estimates ####
 
 ## treatment only 
 
-trt.emm.tran <- emmeans(LC_mod3, ~Treatment)
+trt.emm.tran <- emmeans(LC_mod4, ~Treatment)
 
 pairs(trt.emm.tran, type = "tukey")
 
 ## season-only 
 
-trt.szn.tran <- emmeans(LC_mod3, ~Season)
+trt.szn.tran <- emmeans(LC_mod4, ~Season)
 
 pairs(trt.szn.tran, type = "tukey")
 
-## all 
+#### generate cld for figures #### 
 
-emm_combo.tran <- emmeans(LC_mod3, ~ Treatment*Season)
+## treatment only 
 
-#### Backtransformed estimates ####
+LC.mod4_cld.trt <- cld(trt.emm.tran, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+LC.mod4_cld.trt$.group <- trimws(LC.mod4_cld.trt$.group)
+
+## szn only 
+
+LC.mod4_cld.szn <- cld(trt.szn.tran, Letters = letters)
+
+# cleanup by removing the spaces in front of letters
+LC.mod4_cld.szn$.group <- trimws(LC.mod4_cld.szn$.group)
+```
+
+```{r}
+
+#### Backtransformed estimates (just to see on response scale) ####
 
 ## create object describing what we did in the model 
-LC.rg <- ref_grid(LC_mod3, tran = "asin.sqrt")
+LC.rg <- ref_grid(LC_mod4, tran = "asin.sqrt")
 
 ## Backtransformed Emmeans for just Treatments
 
@@ -390,93 +421,154 @@ regrid(szn.emm, type = "response")
 
 pairs(regrid(szn.emm, type = "response"))
 
-## calculate estimated marginal means and pairwise comparisons using the ref_grid above
-
-LC.mod3_emm <- emmeans(LC.rg, ~ Treatment*Season, type = "response")
-
-regrid(LC.mod3_emm, type = "response")
-
-pairs(regrid(LC.mod3_emm, type = "response"))
-
-#### generate cld for figures #### 
-
-LC.mod3_cld <- cld(emm_combo.tran, Letters = letters)
-
-# cleanup by removing the spaces in front of letters
-LC.mod3_cld$.group <- trimws(LC.mod3_cld$.group)
 ```
 
 # 05.b Plot Raw Data w cld letters imported
 
-```{r LC plot}
+```{r LC plot for treatment}
 
-lc_sum <- data %>%
-  group_by(Treatment, Season) %>%
+#### Plot treatment only ####
+
+lc_sum_trt <- data %>%
+  group_by(Treatment) %>%
   summarise(Mean = mean(lc_cover), SD = sd(lc_cover)) %>%
-  mutate(SE = SD/sqrt(10)) ## 10 blocks with 1 rep of each treatment = 10 reps per tx per time period
+  mutate(SE = SD/sqrt(30)) ## 10 blocks with 1 rep of each treatment each season = 30 reps per tx overall
 
-lc_sum <- lc_sum %>%
+lc_sum_trt <- lc_sum_trt %>%
   mutate(ymin = Mean-SE,
          ymax = Mean+SE) 
 
 ## add cld letters from model 
 
-lc_sum <- lc_sum %>%
+lc_sum_trt <- lc_sum_trt %>%
   left_join(
-    LC.mod3_cld %>% 
-      dplyr::select(Treatment, Season, .group),
-    by = c("Treatment", "Season")
+    LC.mod4_cld.trt %>% 
+      dplyr::select(Treatment, .group),
+    by = c("Treatment")
   )
 
 #### Plot It, Chewie ####
 
 lc_colors = c("#56B4E9", "#009E73", "#D55E00")
 
-lc_plot <- ggplot() +
+lc_plot_trt <- ggplot() +
   ylim(-1, 105) +
+  geom_violin(data  = data,
+              aes(x = Treatment, y = lc_cover, fill = Treatment),
+              color = NA,          
+              alpha = 0.2,        
+              width = 0.9,         
+              trim  = FALSE) +
    geom_jitter(data = data,
               aes(x = Treatment, y = lc_cover, color = Treatment),
               width = 0.2,
               alpha = 0.6,
               height = 0) +
-  geom_point(data = lc_sum,
+  geom_point(data = lc_sum_trt,
            aes(x = Treatment, y = Mean, color = Treatment),
              size = 3, 
              color = "black") +
-  geom_errorbar(data = lc_sum,
+  geom_errorbar(data = lc_sum_trt,
                 aes(x = Treatment,
                     ymin = Mean - SE,
                     ymax = Mean + SE),
                 width = 0.15,
                 linewidth = 0.6) +
- geom_text(data = lc_sum,
+ geom_text(data = lc_sum_trt,
           inherit.aes = FALSE,
-          x = lc_sum$Treatment,
-          y = lc_sum$ymax,
-          label = lc_sum$.group,
+          x = lc_sum_trt$Treatment,
+          y = lc_sum_trt$ymax,
+          label = lc_sum_trt$.group,
           vjust = -0.6,
           size = 5) +
-  facet_wrap(~ Season, ncol = 4) +
   scale_color_manual(values = lc_colors) +
+  scale_fill_manual(values = lc_colors) +
   ylab("Light Cyanobacterial Cover (%)") +
   xlab(NULL) +
   theme_light() +
   theme(
-    strip.background = element_rect(fill = "black"),
-    strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black"),
     axis.text.y = element_text(size = 12, color = "black"),
     axis.title.y = element_text(size = 12, color = "black"),
     legend.position = "none"
   )
 
-lc_plot
+lc_plot_trt
 ```
 
-Conclusions from this: 
-  1. LC lower thatn treated plots in first two seasons
-  2. By Spring of 2025 the difference had evened out
-  3. Overall, LC declined over the course of the experiment. 
+```{r LC plot for Season}
+
+#### Plot season only ####
+
+lc_sum_szn <- data %>%
+  group_by(Season) %>%
+  summarise(Mean = mean(lc_cover), SD = sd(lc_cover)) %>%
+  mutate(SE = SD/sqrt(30)) ## 10 blocks with 3 treatments each per season = 30 reps per season 
+
+lc_sum_szn <- lc_sum_szn %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+lc_sum_szn <- lc_sum_szn %>%
+  left_join(
+    LC.mod4_cld.szn %>% 
+      dplyr::select(Season, .group),
+    by = c("Season")
+  )
+
+#### Plot ####
+
+szn_pal <- c( "#fbb4b9", "#f768a1", "#ae017e")
+
+lc_plot_szn <- ggplot() +
+  ylim(-1, 105) +
+  geom_violin(data  = data,
+              aes(x = Season, y = lc_cover, fill = Season),
+              color = NA,          
+              alpha = 0.2,        
+              width = 0.9,         
+              trim  = FALSE) +
+   geom_jitter(data = data,
+              aes(x = Season, y = lc_cover, color = Season),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
+  geom_point(data = lc_sum_szn,
+           aes(x = Season, y = Mean, color = Season),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = lc_sum_szn,
+                aes(x = Season,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = lc_sum_szn,
+          inherit.aes = FALSE,
+          x = lc_sum_szn$Season,
+          y = lc_sum_szn$ymax,
+          label = lc_sum_szn$.group,
+          vjust = -0.6,
+          size = 5) +
+  scale_color_manual(values = szn_pal) +
+  scale_fill_manual(values = szn_pal) +
+  ylab("Light Cyanobacterial Cover (%)") +
+  xlab(NULL) +
+  theme_light() +
+  theme(
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
+  )
+
+lc_plot_szn
+
+```
+
+Season, but not treatment, had a significant effect on LC cover. 
 
 # 06. LMM for LSBC Cover
 
@@ -546,6 +638,24 @@ plot(LSBC.mod3)
 qqnorm(resid(LSBC.mod3))
 qqline(resid(LSBC.mod3), col = "pink") ## fit is better 
 
+#### Remove interaction? ####
+
+LSBC.mod4 <- lmer(sqrt(lsbc_cover) ~ Treatment + Season + (1|Block),
+                  data = data)
+
+summary(LSBC.mod4)
+
+anova(LSBC.mod4)
+
+## post-hoc tests
+
+plot(LSBC.mod4)
+
+qqnorm(resid(LSBC.mod4))
+qqline(resid(LSBC.mod4), col = "purple") ## fit is a bit worse 
+
+anova(LSBC.mod3, LSBC.mod4) ## AIC not significantly lower with interaction removed, fit looks worse. Keep interaction. 
+
 ```
 
 Seems like sqrt is a better fitting model. Want to get back-transformed model estimates for that; Helen used just Block as random effect. Proceed with mod 3
@@ -570,11 +680,25 @@ pairs(emm_szn, type = "tukey")
 
 ## all 
 
-emm_combo <- emmeans(LSBC.mod3, ~Treatment*Season)
+emm_combo <- emmeans(LSBC.mod3, ~Treatment*Season) ## interaction isn't significant in model 
 
 pairs(emm_combo)
 
-#### Back-transformed estimates ####
+## Get cld for trt
+
+LSBC.mod3.cld_trt <- cld(emm_trt, Letters = letters)
+LSBC.mod3.cld_trt$.group <- trimws(LSBC.mod3.cld_trt$.group) ## trim leading white space before letters
+
+LSBC.mod3.cld_trt <- as.data.frame(LSBC.mod3.cld_trt)
+
+## get cld for szn 
+
+LSBC.mod3.cld_szn <- cld(emm_szn, Letters = letters)
+LSBC.mod3.cld_szn$.group <- trimws(LSBC.mod3.cld_szn$.group) ## trim leading white space before letters
+
+LSBC.mod3.cld_szn <- as.data.frame(LSBC.mod3.cld_szn)
+
+#### Back-transformed estimates (just to see on response scale) ####
 
 ## create object describing what we did in the model 
 
@@ -604,86 +728,203 @@ regrid(LSBC.mod3_emm, type = "response")
 
 pairs(regrid(LSBC.mod3_emm, type = "response"))
 
-## Get back-transformed estimates and cld
-
-LSBC.mod3.cld <- cld(LSBC.mod3_emm, Letters = letters)
-LSBC.mod3.cld$.group <- trimws(LSBC.mod3.cld$.group) ## trim leading white space before letters
-
-LSBC.mod3.cld <- as.data.frame(LSBC.mod3.cld)
-
 ```
 
 ## 06.b Plot LSBC Cover Data
 
-```{r LSBC plot capsules}
+```{r LSBC plot capsules by treatment}
 
-lsbc_sum <- data %>%
-  group_by(Treatment, Season) %>%
+#### By treatment ####
+
+lsbc_sum_trt <- data %>%
+  group_by(Treatment) %>%
   summarise(Mean = mean(lsbc_cover), SD = sd(lsbc_cover)) %>%
-  mutate(SE = SD/sqrt(10)) ## 10 blocks with 1 rep of each treatment = 10 reps per tx per time period
+  mutate(SE = SD/sqrt(30)) ## 10 blocks with 1 rep of each treatment = 10 reps per time period, 30 total per treatment
 
-lsbc_sum <- lsbc_sum %>%
+lsbc_sum_trt <- lsbc_sum_trt %>%
   mutate(ymin = Mean-SE,
          ymax = Mean+SE) 
 
 ## add cld letters from model 
 
-lsbc_sum <- lsbc_sum %>%
+lsbc_sum_trt <- lsbc_sum_trt %>%
   left_join(
-    LSBC.mod3.cld %>% 
-      dplyr::select(Treatment, Season, .group),
-    by = c("Treatment", "Season")
+    LSBC.mod3.cld_trt %>% 
+      dplyr::select(Treatment, .group),
+    by = c("Treatment")
   )
 
 #### Plot ####
 
-lc_colors = c("#56B4E9", "#009E73", "#D55E00")
+lc_colors = c("broadcast" = "#56B4E9", 
+              "capsule" = "#009E73", 
+              "control" = "#D55E00")
 
-lsbc_plot <- ggplot() +
+lsbc_plot_trt <- ggplot() +
   ylim(-1, 105) +
+  geom_violin(data  = data,
+              aes(x = Treatment, y = lsbc_cover, fill = Treatment),
+              color = NA,          
+              alpha = 0.2,        
+              width = 0.9,         
+              trim  = FALSE) +
   geom_jitter(data = data,
               aes(x = Treatment, y = lsbc_cover, color = Treatment),
               width = 0.2,
               alpha = 0.6,
               height = 0) +
-  geom_point(data = lsbc_sum,
+  geom_point(data = lsbc_sum_trt,
            aes(x = Treatment, y = Mean, color = Treatment),
              size = 3, 
              color = "black") +
-  geom_errorbar(data = lsbc_sum,
+  geom_errorbar(data = lsbc_sum_trt,
                 aes(x = Treatment,
                     ymin = Mean - SE,
                     ymax = Mean + SE),
                 width = 0.15,
                 linewidth = 0.6) +
- geom_text(data = lsbc_sum,
+ geom_text(data = lsbc_sum_trt,
           inherit.aes = FALSE,
-          x = lsbc_sum$Treatment,
-          y = lsbc_sum$ymax,
-          label = lsbc_sum$.group,
+          x = lsbc_sum_trt$Treatment,
+          y = lsbc_sum_trt$ymax,
+          label = lsbc_sum_trt$.group,
           vjust = -0.6,
           size = 5) +
-  facet_wrap(~ Season, ncol = 4) +
   scale_color_manual(values = lc_colors) +
+  scale_fill_manual(values = lc_colors) +
   ylab("Late-Successional Biocrust Cover (%)") +
   xlab(NULL) +
   theme_light() +
   theme(
-    strip.background = element_rect(fill = "black"),
-    strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black"),
     axis.text.y = element_text(size = 12, color = "black"),
     axis.title.y = element_text(size = 12, color = "black"),
     legend.position = "none"
   ) 
 
-lsbc_plot
+lsbc_plot_trt
 ```
 
-Seems to suggest that: 
-  1. Initially, LS was actually higher in control plots
-  2. By Spring of 2025, LSBC cover was higher in broadcast and capsule plots, but the increase relative to control was not statistically significant
-  3. There was also not a statistically significant increase over time, BUT LC actually globally declined over the study --> maybe just a bad time to be a biocrust!
+
+```{r Plot on model scale just to see}
+
+lsbc_trt_sqrt <- ggplot() +
+  ylim(-1, 10) +
+  geom_jitter(data = data,
+              aes(x = Treatment, y = sqrt(lsbc_cover), color = Treatment),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
+  geom_point(data = LSBC.mod3.cld_trt,
+           aes(x = Treatment, y = emmean, color = Treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = LSBC.mod3.cld_trt,
+                aes(x = Treatment,
+                    ymin = emmean - SE,
+                    ymax = emmean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = LSBC.mod3.cld_trt,
+          inherit.aes = FALSE,
+          x = LSBC.mod3.cld_trt$Treatment,
+          y = LSBC.mod3.cld_trt$upper.CL,
+          label = LSBC.mod3.cld_trt$.group,
+          vjust = -0.6,
+          size = 5) +
+  scale_color_manual(values = lc_colors) +
+  ylab("Square Root Late-Successional Biocrust Cover (%)") +
+  xlab(NULL) +
+  theme_light() +
+  theme(
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
+  ) 
+
+lsbc_trt_sqrt
+
+
+```
+
+The above plot just helps explain some of the apparent differences between model outputs and the raw data. The issue is that in the transformed data, control plots have a relatively much lower mean because the high variance gets squashed down but there are still a lot of zeros. 
+
+```{r LSBC plot capsules by season}
+
+#### By treatment ####
+
+lsbc_sum_szn <- data %>%
+  group_by(Season) %>%
+  summarise(Mean = mean(lsbc_cover), SD = sd(lsbc_cover)) %>%
+  mutate(SE = SD/sqrt(30)) ## 10 blocks with 1 rep of each treatment (3 treatments) = 30 observations per season
+
+lsbc_sum_szn <- lsbc_sum_szn %>%
+  mutate(ymin = Mean-SE,
+         ymax = Mean+SE) 
+
+## add cld letters from model 
+
+lsbc_sum_szn <- lsbc_sum_szn %>%
+  left_join(
+    LSBC.mod3.cld_szn %>% 
+      dplyr::select(Season, .group),
+    by = c("Season")
+  )
+
+#### Plot ####
+
+szn_pal <- c( "#fbb4b9", "#f768a1", "#ae017e")
+
+lsbc_plot_szn <- ggplot() +
+  ylim(-1, 105) +
+  geom_violin(data  = data,
+              aes(x = Season, y = lsbc_cover, fill = Season),
+              color = NA,          
+              alpha = 0.2,        
+              width = 0.9,         
+              trim  = FALSE) +  
+  geom_jitter(data = data,
+              aes(x = Season, y = lsbc_cover, color = Season),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
+  geom_point(data = lsbc_sum_szn,
+           aes(x = Season, y = Mean, color = Season),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = lsbc_sum_szn,
+                aes(x = Season,
+                    ymin = Mean - SE,
+                    ymax = Mean + SE),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = lsbc_sum_szn,
+          inherit.aes = FALSE,
+          x = lsbc_sum_szn$Season,
+          y = lsbc_sum_szn$ymax,
+          label = lsbc_sum_szn$.group,
+          vjust = -0.6,
+          size = 5) +
+  scale_color_manual(values = szn_pal) +
+  scale_fill_manual(values = szn_pal) +
+  ylab("Late-Successional Biocrust Cover (%)") +
+  xlab(NULL) +
+  theme_light() +
+  theme(
+    axis.text.x = element_text(size = 12, color = "black"),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black"),
+    legend.position = "none"
+  ) 
+
+lsbc_plot_szn
+
+```
+
+
+Confirms that: 1) capsules have the highest cover when averaged over season. Capsules are also higher than broadcast. Broadcast is very slightly higher than control but the two are not statistically significantly different. 2) March 2024 had the highest cover across all treatments, with March 2025 significantly lower (Oct. 2024 was intermediate). 
+
   
 # 07. BAMU Seedling Counts
 
@@ -937,15 +1178,18 @@ Format the Crust Cover Data into a stacked comparison graph with cowplot.
 ```{r Stacked Crust Cover Graph}
 
 bsc_plot_all <- plot_grid(
-  lc_plot,
-  lsbc_plot,
+  lc_plot_trt,
+  lc_plot_szn,
+  lsbc_plot_trt,
+  lsbc_plot_szn,
   labels = "AUTO",
-  ncol = 1,
+  ncol = 2,
   align = "hv"
 )
 
 bsc_plot_all
 
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/capsule_bsc.pdf", plot = bsc_plot_all, width = 10, height = 8)
 
 ```
 

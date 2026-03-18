@@ -289,7 +289,7 @@ pen_plot <- ggplot() +
           y = pen_sum$ymax,
           label = pen_sum$.group,
           vjust = -0.6,
-          size = 5) +
+          size = 6) +
   facet_wrap(~ Date_leg, ncol = 2) +
   scale_color_manual(values = ero_pal) +
   ylab("Penetration Resistance (kg/cm2)") +
@@ -302,7 +302,7 @@ pen_plot <- ggplot() +
     strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
     axis.text.y = element_text(size = 12, color = "black"),
-    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
     legend.position = "none"
   )
 
@@ -311,7 +311,7 @@ pen_plot
 #### Could also try it as a violin plot to show point densities? ####
 
 pen_plot_violin <- ggplot() +
-  ylim(0, 6) +
+  ylim(0, 5) +
   geom_violin(
     data = torvane_penetrometer,
     aes(x = treatment, y = ALTPenetrometer, fill = treatment),
@@ -341,7 +341,7 @@ pen_plot_violin <- ggplot() +
           y = pen_sum$ymax,
           label = pen_sum$.group,
           vjust = -0.6,
-          size = 5) +
+          size = 6) +
   facet_wrap(~ Date_leg, ncol = 2) +
   scale_color_manual(values = ero_pal) +
   scale_fill_manual(values = ero_pal) +
@@ -355,11 +355,46 @@ pen_plot_violin <- ggplot() +
     strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
     axis.text.y = element_text(size = 12, color = "black"),
-    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
     legend.position = "none"
   )
 
 pen_plot_violin
+
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/pen_plot_violin.pdf", plot = pen_plot_violin, width = 7, height = 6)
+
+```
+
+```{r Cowplot to knit final figures}
+
+ero_plots <- plot_grid(
+  SAS_plot_violin,
+  pen_plot_violin,
+  tor.no_plot_violin,
+  labels = c("A", "B", "C"),  
+  ncol = 2,
+  nrow = 2,
+  align = "hv"
+)
+
+ero_plots
+
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/ero_plot_grid.pdf", plot = ero_plots, width = 9, height = 9)
+
+
+ero_no_violin <- plot_grid(
+  SAS_plot,
+  pen_plot,
+  tor.no_plot,
+  labels = c("A", "B", "C"),  
+  ncol = 2,
+  nrow = 2,
+  align = "hv"
+)
+
+ero_no_violin
+
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/ero_plot_grid_noviol.pdf", plot = ero_no_violin, width = 9, height = 9)
 
 ```
 

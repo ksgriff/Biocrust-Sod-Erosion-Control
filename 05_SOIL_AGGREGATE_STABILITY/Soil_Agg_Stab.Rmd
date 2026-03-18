@@ -230,7 +230,7 @@ Now we can actually make the finalized plots.
 ```{r Pub Plots}
 
 SAS_plot <- ggplot() +
-  ylim(0, 6.25) +
+  ylim(0, 6) +
   geom_jitter(data = SRP_Soil_Stability_RAW,
               aes(x = treatment, y = Stability_Class, color = treatment),
               width = 0.2,
@@ -252,7 +252,7 @@ SAS_plot <- ggplot() +
           y = SA_sum$ymax,
           label = SA_sum$.group,
           vjust = -0.6,
-          size = 5) +
+          size = 6) +
   facet_wrap(~ Date_leg, ncol = 2) +
   scale_color_manual(values = ero_pal) +
   ylab("Soil Stability Class") +
@@ -265,7 +265,7 @@ SAS_plot <- ggplot() +
     strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
     axis.text.y = element_text(size = 12, color = "black"),
-    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
     legend.position = "none"
   )
 
@@ -304,7 +304,7 @@ SAS_plot_violin <- ggplot() +
           y = SA_sum$ymax,
           label = SA_sum$.group,
           vjust = -0.6,
-          size = 5) +
+          size = 6) +
   facet_wrap(~ Date_leg, ncol = 2) +
   scale_color_manual(values = ero_pal) +
   scale_fill_manual(values = ero_pal) +
@@ -318,11 +318,13 @@ SAS_plot_violin <- ggplot() +
     strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
     axis.text.y = element_text(size = 12, color = "black"),
-    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
     legend.position = "none"
   )
 
 SAS_plot_violin
+
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/SAS_plot_violin.pdf", plot = SAS_plot_violin, width = 7, height = 6)
 
 ```
 

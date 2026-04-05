@@ -1,10 +1,5 @@
 ---
 title: "Erosion_Bridge_Data_Analysis"
-output: html_document
----
-
----
-title: "Erosion_Bridge_Data_Analysis"
 author: "Helen Rowe"
 date: "`r Sys.Date()`"
 output: github_document
@@ -34,6 +29,7 @@ ErosionBridgeDataRoweDarrenDataOnly <- read.csv("01_DATA_FILES/Erosion_Bridge_Da
 
 ```{r}
 
+library(tidyverse)
 library(lme4)
 library(lmerTest)
 library(ggplot2)
@@ -231,7 +227,7 @@ EB_plot_violin <- ggplot(data = EB_long) +
   geom_jitter(data = EB_long,
               aes(x = treatment, y = Change, color = treatment),
               width = 0.2,
-              alpha = 0.6,
+              alpha = 0.5,
               height = 0) +
   geom_point(data = EB_sum,
            aes(x = treatment, y = mean, color = treatment),
@@ -243,13 +239,12 @@ EB_plot_violin <- ggplot(data = EB_long) +
                     ymax = mean + se),
                 width = 0.15,
                 linewidth = 0.6) +
- geom_text(data = EB_letters,
-          inherit.aes = FALSE,
-          x = 1.5,
-          y = EB_letters$y,
-          label = EB_letters$.group,
-          #vjust = -0.6,
-          size = 6) +
+ # geom_text(data = EB_letters,
+ #          inherit.aes = FALSE,
+ #          x = 1.5,
+ #          y = EB_letters$y,
+ #          label = EB_letters$.group,
+ #          size = 6) +
   facet_wrap(~ Year, ncol = 2) +
   scale_color_manual(values = ero_pal) +
   scale_fill_manual(values = ero_pal) +

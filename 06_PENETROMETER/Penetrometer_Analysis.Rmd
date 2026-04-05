@@ -372,7 +372,8 @@ ero_plots <- plot_grid(
   SAS_plot_violin,
   pen_plot_violin,
   tor_plot_violin,
-  labels = c("A", "B", "C"),  
+  EB_plot_violin,
+  labels = c("A", "B", "C", "D"),  
   ncol = 2,
   nrow = 2,
   align = "hv"

@@ -36,6 +36,7 @@ library(readr)
 library(dplyr)
 library(emmeans)
 library(multcompView)
+library(multcomp)
 library(tidyverse)
 library(lubridate)
 
@@ -377,7 +378,7 @@ tor.no_plot_violin <- ggplot() +
 
 tor.no_plot_violin
 
-ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/tor_noOut.pdf", plot = tor.no_plot_violin, width = 7, height = 6)
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/tor_noOut.tif", plot = tor.no_plot_violin, width = 6, height = 5)
 
 ```
 

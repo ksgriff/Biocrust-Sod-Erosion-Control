@@ -35,6 +35,7 @@ library(ggplot2)
 library(readr)
 library(dplyr)
 library(emmeans)
+library(multcomp)
 library(multcompView)
 ```
 
@@ -323,8 +324,6 @@ SAS_plot_violin <- ggplot() +
   )
 
 SAS_plot_violin
-
-ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/SAS_plot_violin.pdf", plot = SAS_plot_violin, width = 7, height = 6)
 
 ```
 

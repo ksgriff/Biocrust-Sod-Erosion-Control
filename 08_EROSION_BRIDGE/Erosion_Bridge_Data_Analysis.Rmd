@@ -1,0 +1,274 @@
+---
+title: "Erosion_Bridge_Data_Analysis"
+output: html_document
+---
+
+---
+title: "Erosion_Bridge_Data_Analysis"
+author: "Helen Rowe"
+date: "`r Sys.Date()`"
+output: github_document
+---
+
+```{r setup, include=FALSE}
+library(here)
+
+message("Working directory: ", getwd())
+message("here root: ", here::here())
+
+knitr::opts_knit$set(root.dir = here::here())
+```
+
+```{r, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## 00.a Data Uploads
+
+```{r}
+## Raw data file (just frame data, need to recalculate metrics)
+ErosionBridgeDataRoweDarrenDataOnly <- read.csv("01_DATA_FILES/Erosion_Bridge_Data.csv")
+```
+
+## 00.b Load Packages
+
+```{r}
+
+library(lme4)
+library(lmerTest)
+library(ggplot2)
+library(readr)
+library(dplyr)
+library(emmeans)
+library(multcompView)
+library(multcomp)
+```
+
+# 01. Analysis Overview
+
+All analysis prepared by Helen Rowe & Darren Olney. 
+
+Final graphs prepared by Keven Griffen. 
+
+# 02. Data Checks & Cleaning
+
+```{r}
+
+#check the structure of the dataset
+str(ErosionBridgeDataRoweDarrenDataOnly)
+
+#summary statistics
+summary(ErosionBridgeDataRoweDarrenDataOnly)
+
+na.omit(ErosionBridgeDataRoweDarrenDataOnly)
+
+#Categorical data
+ErosionBridgeDataRoweDarrenDataOnly <-within(ErosionBridgeDataRoweDarrenDataOnly, {
+
+treatment<-factor(Treatment) 
+plot<-factor(Plot)
+block<-factor(Block)
+})
+
+summary(ErosionBridgeDataRoweDarrenDataOnly)
+
+```
+
+# 03. Simple Analysis: Treatment Differences at Different Time Points
+
+```{r}
+
+#Difference over 2025 compared with 2023 period
+
+m1 <- lmer(change25minus23Rowe ~ Treatment +(1|block/plot), data = ErosionBridgeDataRoweDarrenDataOnly)
+
+anova(m1)
+
+plot(m1)
+
+summary(m1)
+
+#difference first year
+
+m2 <- lmer(change24minus23 ~ Treatment +(1|block/plot), data = ErosionBridgeDataRoweDarrenDataOnly)
+
+anova(m2)
+
+plot(m2)#outlier
+
+summary(m2)
+
+#difference second year
+
+m3 <- lmer(change25minus24 ~ Treatment +(1|block/plot), data = ErosionBridgeDataRoweDarrenDataOnly)
+
+anova(m3)
+
+plot(m3)
+
+summary(m3)#low outlier
+
+```
+
+Now work on the full model: 
+
+```{r}
+
+EB_long <- ErosionBridgeDataRoweDarrenDataOnly |>
+  pivot_longer(
+    cols = c(change24minus23, change25minus24),
+    names_to = "Year",
+    values_to = "Change"
+  ) |>
+  mutate(
+    Year = recode(
+      Year,
+      change24minus23 = "2023–2024",      
+          change25minus24 = "2024–2025"
+    ),
+    Year = factor(Year, levels = c("2023–2024", "2024–2025"))
+  )
+
+#Change treatment factor names
+
+EB_long <- EB_long %>%
+  mutate(
+    treatment = recode(
+      treatment,
+      T = "Sod",
+      C = "No sod"
+    )
+  )
+
+summary(EB_long)
+
+## PLOT ##
+
+ggplot(EB_long, aes(x = treatment, y = Change, fill = Treatment)) +
+  geom_boxplot() +
+  facet_wrap(~ Year) +
+  labs(
+    x = "Treatment",
+    y = "Change in distance to soil surface (cm)"
+  ) +
+  theme_light() +
+  theme(legend.position = "none")
+
+#### now use new long data set to test interaction of treatment and change ####
+
+#Difference over whole time period
+
+m4 <- lmer(Change ~ Treatment * Year + (1 | block/plot),
+           data = EB_long)
+
+summary(m4)
+
+plot(m4)
+
+anova(m4)
+
+```
+
+No differences between treatments or with treatment/year, but year itself is significant. 
+
+## 03.b Emmeans outputs for season --> needed for final plots ##
+
+```{r}
+
+#### Get cld and estimates of difference ####
+
+emm_year <- emmeans(m4, ~Year)
+pairs(emm_year)
+
+cld(emm_year)
+
+EB_letters <- cld(
+  emm_year,
+  adjust = "tukey",
+  Letters = letters
+) %>%
+  mutate(.group = gsub(" ", "", .group))
+
+#### Summary stats ####
+
+EB_sum <- EB_long %>%
+  group_by(treatment, Year) %>%
+  summarize(
+    n = n(),
+    mean = mean(Change),
+    sd = sd(Change),
+    se = sd/sqrt(n)
+  )
+
+```
+
+# 04. Publication Plots
+
+```{r}
+
+ero_pal <- c(
+  "No sod" = "#7b3294",
+  "Sod" = "#008837"
+)
+
+## manucally specify height for letters 
+
+
+EB_letters <- EB_letters %>%
+  mutate(y = c(4.5, 5)) 
+
+
+EB_plot_violin <- ggplot(data = EB_long) +
+  ylim(-4, 5) +
+  geom_violin(
+    data = EB_long,
+    aes(x = treatment, y = Change, fill = treatment),
+    alpha = 0.2,
+    width = 0.8,
+    trim = FALSE,
+    color = NA
+  ) +
+  geom_jitter(data = EB_long,
+              aes(x = treatment, y = Change, color = treatment),
+              width = 0.2,
+              alpha = 0.6,
+              height = 0) +
+  geom_point(data = EB_sum,
+           aes(x = treatment, y = mean, color = treatment),
+             size = 3, 
+             color = "black") +
+  geom_errorbar(data = EB_sum,
+                aes(x = treatment,
+                    ymin = mean - se,
+                    ymax = mean + se),
+                width = 0.15,
+                linewidth = 0.6) +
+ geom_text(data = EB_letters,
+          inherit.aes = FALSE,
+          x = 1.5,
+          y = EB_letters$y,
+          label = EB_letters$.group,
+          #vjust = -0.6,
+          size = 6) +
+  facet_wrap(~ Year, ncol = 2) +
+  scale_color_manual(values = ero_pal) +
+  scale_fill_manual(values = ero_pal) +
+  ylab("Change in Distance to Soil Surface (cm)") +
+  xlab(NULL) +
+  labs(
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
+    legend.position = "none"
+  )
+
+EB_plot_violin
+
+
+```
+

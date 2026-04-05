@@ -38,6 +38,7 @@ library(emmeans)
 library(multcompView)
 library(tidyverse)
 library(lubridate)
+library(cowplot)
 
 ```
 
@@ -370,7 +371,7 @@ ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_R
 ero_plots <- plot_grid(
   SAS_plot_violin,
   pen_plot_violin,
-  tor.no_plot_violin,
+  tor_plot_violin,
   labels = c("A", "B", "C"),  
   ncol = 2,
   nrow = 2,

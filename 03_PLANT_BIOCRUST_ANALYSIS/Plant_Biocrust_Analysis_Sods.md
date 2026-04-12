@@ -1,7 +1,7 @@
 Plant_Biocrust_Analysis_Sods
 ================
 Keven Griffen
-2026-03-17
+2026-04-12
 
 ## 00.a Data Uploads
 
@@ -19,7 +19,7 @@ library(tidyverse)
     ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
     ## ✔ dplyr     1.2.0     ✔ readr     2.1.5
     ## ✔ forcats   1.0.0     ✔ stringr   1.6.0
-    ## ✔ ggplot2   4.0.0     ✔ tibble    3.3.0
+    ## ✔ ggplot2   4.0.2     ✔ tibble    3.3.0
     ## ✔ lubridate 1.9.3     ✔ tidyr     1.3.1
     ## ✔ purrr     1.2.0     
     ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
@@ -113,6 +113,17 @@ library(gtsummary)
     ## The following object is masked from 'package:MASS':
     ## 
     ##     select
+
+``` r
+library(ggeffects)
+```
+
+    ## 
+    ## Attaching package: 'ggeffects'
+    ## 
+    ## The following object is masked from 'package:cowplot':
+    ## 
+    ##     get_title
 
 # 01. Analysis Approach
 
@@ -247,8 +258,6 @@ light cyanobacteria) and late-successional biocrust cover, LSBC
 LSBC <- c("Lichen", "moss", "cyano__dark")
 
 allBSC <- c("cyano__light", "Lichen", "moss", "cyano__dark")
-
-not_hab <- c("jute", "gravel", "SS", "MS", "LS")
 
 #### Absolute BSC Cover ####
 
@@ -505,72 +514,12 @@ Between_plants <- Between_plants %>%
 Now run the LMM.
 
 ``` r
-#### Build LM for Plants ~ Plot_treatment+ (1|Block) ####
+#### Build LM for Plants ~ Plot_treatment+ (1|Block/Plot) ####
 
-mod1 <- lmer(Plant_cover ~ Plot_treatment+ (1|Block),
+mod1 <- lmer(Plant_cover ~ Plot_treatment+ (1|Block/Plot),
              data = OnSod_plants)
 
 summary(mod1)
-```
-
-    ## Linear mixed model fit by REML. t-tests use Satterthwaite's method [
-    ## lmerModLmerTest]
-    ## Formula: Plant_cover ~ Plot_treatment + (1 | Block)
-    ##    Data: OnSod_plants
-    ## 
-    ## REML criterion at convergence: 184.5
-    ## 
-    ## Scaled residuals: 
-    ##     Min      1Q  Median      3Q     Max 
-    ## -1.9590 -0.6439 -0.1094  0.2609  2.3793 
-    ## 
-    ## Random effects:
-    ##  Groups   Name        Variance Std.Dev.
-    ##  Block    (Intercept) 8.645    2.940   
-    ##  Residual             4.824    2.196   
-    ## Number of obs: 40, groups:  Block, 5
-    ## 
-    ## Fixed effects:
-    ##                   Estimate Std. Error      df t value Pr(>|t|)  
-    ## (Intercept)         4.4965     1.4036  4.5363   3.204   0.0274 *
-    ## Plot_treatmentSod   0.4690     0.6945 34.0000   0.675   0.5041  
-    ## ---
-    ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-    ## 
-    ## Correlation of Fixed Effects:
-    ##             (Intr)
-    ## Plt_trtmntS -0.247
-
-``` r
-AIC(mod1) ## 192.5464
-```
-
-    ## [1] 192.5464
-
-``` r
-## post-hoc diagnostics 
-
-# look at residuals vs. fitted
-plot(mod1) ## funnel-shaped residuals maybe?
-```
-
-![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-1.png)<!-- -->
-
-``` r
-# assess residual normality
-qqnorm(resid(mod1))
-qqline(resid(mod1), col = "hotpink") ## high variance at highest end
-```
-
-![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-2.png)<!-- -->
-
-``` r
-#### try with random effect for plot, too ####
-
-mod2 <- lmer(Plant_cover ~ Plot_treatment+ (1|Block/Plot),
-             data = OnSod_plants)
-
-summary(mod2)
 ```
 
     ## Linear mixed model fit by REML. t-tests use Satterthwaite's method [
@@ -603,7 +552,7 @@ summary(mod2)
     ## Plt_trtmntS -0.402
 
 ``` r
-AIC(mod2) ## 189.850
+AIC(mod1) ## 189.850
 ```
 
     ## [1] 189.8492
@@ -612,84 +561,26 @@ AIC(mod2) ## 189.850
 ## post-hoc
 
 # look at residuals vs. fitted
-plot(mod2) ## a little funnel shaped
+plot(mod1) ## a little funnel shaped
 ```
 
-![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-3.png)<!-- -->
+![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-1.png)<!-- -->
 
 ``` r
 # assess residual normality
-qqnorm(resid(mod2))
-qqline(resid(mod2), col = "green") ## fit is better!
+qqnorm(resid(mod1))
+qqline(resid(mod1), col = "green") ## fit is better!
 ```
 
-![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-4.png)<!-- -->
+![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-2.png)<!-- -->
 
 ``` r
 #### Square root transform ####
 
-mod3 <- lmer(sqrt(Plant_cover) ~ Plot_treatment+ (1|Block),
+mod2 <- lmer(sqrt(Plant_cover) ~ Plot_treatment+ (1|Block/Plot),
              data = OnSod_plants)
 
-summary(mod3)
-```
-
-    ## Linear mixed model fit by REML. t-tests use Satterthwaite's method [
-    ## lmerModLmerTest]
-    ## Formula: sqrt(Plant_cover) ~ Plot_treatment + (1 | Block)
-    ##    Data: OnSod_plants
-    ## 
-    ## REML criterion at convergence: 67.7
-    ## 
-    ## Scaled residuals: 
-    ##      Min       1Q   Median       3Q      Max 
-    ## -1.64412 -0.65940 -0.02932  0.62022  2.22646 
-    ## 
-    ## Random effects:
-    ##  Groups   Name        Variance Std.Dev.
-    ##  Block    (Intercept) 0.4160   0.6449  
-    ##  Residual             0.2218   0.4709  
-    ## Number of obs: 40, groups:  Block, 5
-    ## 
-    ## Fixed effects:
-    ##                   Estimate Std. Error       df t value Pr(>|t|)   
-    ## (Intercept)        2.01128    0.30705  4.51337   6.550  0.00182 **
-    ## Plot_treatmentSod  0.06957    0.14892 34.00000   0.467  0.64338   
-    ## ---
-    ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-    ## 
-    ## Correlation of Fixed Effects:
-    ##             (Intr)
-    ## Plt_trtmntS -0.242
-
-``` r
-AIC(mod3) ## 75.6885
-```
-
-    ## [1] 75.68885
-
-``` r
-## post-hoc
-
-plot(mod3) ## moderately better
-```
-
-![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-5.png)<!-- -->
-
-``` r
-qqnorm(resid(mod3))
-qqline(resid(mod3), col = "blue") ## way better
-```
-
-![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-6.png)<!-- -->
-
-``` r
-#### square root with random effect for plot
-
-mod4 <- lmer(sqrt(Plant_cover) ~ Plot_treatment+ (1|Block/Plot),
-             data = OnSod_plants)
-
-summary(mod4)
+summary(mod2)
 ```
 
     ## Linear mixed model fit by REML. t-tests use Satterthwaite's method [
@@ -722,7 +613,7 @@ summary(mod4)
     ## Plt_trtmntS -0.340
 
 ``` r
-AIC(mod4) ## 79.91075
+AIC(mod2) ## 79.91075
 ```
 
     ## [1] 75.91075
@@ -730,23 +621,22 @@ AIC(mod4) ## 79.91075
 ``` r
 ## post-hoc
 
-plot(mod4) ## moderately better
+plot(mod2) ## moderately better
 ```
 
-![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-7.png)<!-- -->
+![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-3.png)<!-- -->
 
 ``` r
-qqnorm(resid(mod4))
-qqline(resid(mod4), col = "red")
+qqnorm(resid(mod2))
+qqline(resid(mod2), col = "red") ## better 
 ```
 
-![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-8.png)<!-- -->
+![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/OnSod%20Plant%20LMM-4.png)<!-- -->
 
-Model two is the best-fitting, but if we need to include nested random
-effect then model 4 is the best-fitting.
+***Mod2 is best model***
 
 ``` r
-anova(mod4)
+anova(mod2)
 ```
 
     ## Type III Analysis of Variance Table with Satterthwaite's method
@@ -756,7 +646,7 @@ anova(mod4)
 ``` r
 #### estimate marginal means for each treatment ####
 
-emm_trt <- emmeans(mod4, ~ Plot_treatment)
+emm_trt <- emmeans(mod2, ~ Plot_treatment)
 
 ## tukey-adjusted pairwise comparisons
 pairs(emm_trt, adjust = "tukey")
@@ -770,10 +660,10 @@ pairs(emm_trt, adjust = "tukey")
 
 ``` r
 ## generate cld for figures
-mod4_cld <- cld(emm_trt, Letters = letters)
+mod2_cld <- cld(emm_trt, Letters = letters)
 
 # cleanup by removing the spaces in front of letters
-mod4_cld$.group <- trimws(mod4_cld$.group)
+mod2_cld$.group <- trimws(mod2_cld$.group)
 ```
 
 Plot outcome with letters.
@@ -781,8 +671,11 @@ Plot outcome with letters.
 ``` r
 OS_plant_sum <- OnSod_plants %>%
   group_by(Plot_treatment) %>%
-  summarise(Mean = mean(Plant_cover), SD = sd(Plant_cover)) %>%
-  mutate(SE = SD/sqrt(20))
+  summarise(
+    n = n(),
+    Mean = mean(Plant_cover), 
+    SD = sd(Plant_cover),
+    SE = SD/sqrt(n))
 
 OS_plant_sum <- OS_plant_sum %>%
   mutate(ymin = Mean-SE,
@@ -792,7 +685,7 @@ OS_plant_sum <- OS_plant_sum %>%
 
 OS_plant_sum <- OS_plant_sum %>%
   left_join(
-    mod4_cld %>% 
+    mod2_cld %>% 
       dplyr::select(Plot_treatment, .group),
     by = "Plot_treatment"
   )
@@ -1093,8 +986,11 @@ Now plot the data.
 ``` r
 btw_plant_sum <- Between_plants %>%
   group_by(Subplot_Treatment) %>%
-  summarise(Mean = mean(Plant_cover), SD = sd(Plant_cover)) %>%
-  mutate(SE = SD/sqrt(20))
+  summarise(
+    n = n(),
+    Mean = mean(Plant_cover), 
+    SD = sd(Plant_cover),
+    SE = SD/sqrt(n))
 
 btw_plant_sum <- btw_plant_sum %>%
   mutate(ymin = Mean-SE,
@@ -1166,10 +1062,10 @@ plants_btw
 
 So, plant cover does not vary by treatment.
 
-# 06. Plant cover in response to total bsc cover OnSod?
+# 06. Plant cover in response to total bsc cover OnSod
 
-So, now we want to see whether % plant cover changes in response to %
-total BSC cover BY TREATMENT, with a random effect for Block.
+Now we want to see whether % plant cover changes in response to % total
+BSC cover BY TREATMENT, with a random effect for Block.
 
 ``` r
 #### Start with Raw Data ####
@@ -1248,40 +1144,44 @@ anova(reg1) ## slope of total bsc and interaction is not significantly different
 
 ***NO significant differences or correlations***
 
+Plot without CIs and fitted lines given the lack of significant
+relationships.
+
 ``` r
-set.seed(1995)
+#### Using ggeffects ####
 
-reg1.preds <- expand.grid(
-  total_BSC_cover = seq(min(OnSod_plants$total_BSC_cover, na.rm = TRUE), ## generates 200 observations between min 
-               max(OnSod_plants$total_BSC_cover, na.rm = TRUE), ## max of total_BSC_cover for each treatment level
-               length.out = 200),
-  Plot_treatment = levels(OnSod_plants$Plot_treatment)
-)
+preds <- ggpredict(
+  reg1,
+  terms = c("total_BSC_cover [all]", "Plot_treatment")) ## random effects set to zero
 
-reg1.preds$fit <- predict(reg1, newdata = reg1.preds, re.form = NA) ## re.form = NA suppresses individual block estimation
+head(preds)
+```
 
-reg1.preds <- as.data.frame(reg1.preds)
+    ## # Predicted values of Plant_cover
+    ## 
+    ## Plot_treatment: Control
+    ## 
+    ## total_BSC_cover | Predicted |      95% CI
+    ## -----------------------------------------
+    ##            4.35 |      4.36 | -1.09, 9.80
+    ##           29.03 |      4.42 |  0.38, 8.46
+    ##           44.00 |      4.45 |  1.03, 7.87
+    ## 
+    ## Plot_treatment: Sod
+    ## 
+    ## total_BSC_cover | Predicted |      95% CI
+    ## -----------------------------------------
+    ##            4.35 |      3.59 | -0.81, 7.98
+    ##           29.03 |      4.06 |  0.35, 7.77
+    ##           44.00 |      4.35 |  0.96, 7.74
+    ## 
+    ## Adjusted for:
+    ## *  Plot = 0 (population-level)
+    ## * Block = 0 (population-level)
 
-#### calculate CIs (using boot.mer method from Sonderegger textbook) ####
-
-  ## still use reg1.preds dataset generated above 
-
-## function to generate the new predicted dataset
-
-reg1.myStats <- function(reg1.star){
-  out <- predict( reg1.star, newdata=reg1.preds, re.form=~0 )
-  return(out)
-}
-
-## bootstrap the dataset
-
-reg1.boot <- lme4::bootMer(reg1, FUN=reg1.myStats, nsim = 1000 )
-
-## get CI from bootstrapped object 
-
-reg1.CI <- confint( reg1.boot,  level=0.95, ci='bca') 
-colnames(reg1.CI) <- c('ci.lwr','ci.upr') 
-reg1.ConfData <- cbind(reg1.preds, reg1.CI)
+``` r
+preds <- preds %>%
+  rename(Plot_treatment = group)
 
 #### plot ####
 
@@ -1290,20 +1190,22 @@ reg_total_on <- ggplot(OnSod_plants,
   ylim(0, 25) +
   # xlim(-1,100) +
   geom_point(color = "black") +
-  geom_ribbon(data = reg1.ConfData,
-            aes(x = total_BSC_cover,
-                ymin = pmax(ci.lwr, 0),   # <- truncate at 0
-                ymax = ci.upr,
-                fill = Plot_treatment,
-                group = Plot_treatment),
-            inherit.aes = FALSE,
-            alpha = 0.25,
-            colour = NA) +
-  geom_line(data = reg1.ConfData,
-            aes(x = total_BSC_cover, y = fit, group = Plot_treatment,
-                colour = Plot_treatment),
-            inherit.aes = FALSE,
-            linewidth = .5) +
+  # geom_ribbon(data = preds,
+  #           aes(x = x,
+  #               ymin = pmax(conf.low, 0),   # <- truncate at 0
+  #               ymax = conf.high,
+  #               fill = Plot_treatment,
+  #               group = Plot_treatment),
+  #           inherit.aes = FALSE,
+  #           alpha = 0.25,
+  #           colour = NA) +
+  # geom_line(data = preds,
+  #           aes(x = x,
+  #               y = predicted,
+  #               group = Plot_treatment,
+  #               colour = Plot_treatment),
+  #           inherit.aes = FALSE,
+  #           linewidth = .5) +
   ylab("Plant Cover (%)") +
   xlab("Total Biocrust Cover (%)") +
   scale_color_manual(values = pub_palette_2) +
@@ -1323,7 +1225,16 @@ reg_total_on <- ggplot(OnSod_plants,
 reg_total_on
 ```
 
+    ## Warning: No shared levels found between `names(values)` of the manual scale and the
+    ## data's colour values.
+
+    ## Warning: No shared levels found between `names(values)` of the manual scale and the
+    ## data's fill values.
+
 ![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/predict%20values%20and%20plot%20total%20bsc%20for%20OnSod-1.png)<!-- -->
+
+We’re not going to include the CI and fitted line here because the
+relationships aren’t significant.
 
 Okay, now we repeat the process with between-sod total BSC
 
@@ -1555,39 +1466,40 @@ anova(btw.reg1)
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
 ``` r
-## pred grid
+#### Using ggeffects ####
 
-btw1.preds <- expand.grid(
-  total_BSC_cover = seq(min(Between_plants$total_BSC_cover, na.rm = TRUE),
-               max(Between_plants$total_BSC_cover, na.rm = TRUE),
-               length.out = 200),
-  Plot_treatment = levels(Between_plants$Plot_treatment)
-)
+preds.btw <- ggpredict(
+  btw.reg1,
+  terms = c("total_BSC_cover [all]", "Plot_treatment")) ## random effects set to zero
 
-btw1.preds$fit <- predict(btw.reg1, newdata = btw1.preds, re.form = NA) ## re.form = NA suppresses individual block estimation
+head(preds.btw)
+```
 
-btw1.preds <- as.data.frame(btw1.preds)
+    ## # Predicted values of Plant_cover
+    ## 
+    ## Plot_treatment: Control
+    ## 
+    ## total_BSC_cover | Predicted |       95% CI
+    ## ------------------------------------------
+    ##           21.31 |      5.14 | -0.40, 10.68
+    ##           24.00 |      5.12 | -0.17, 10.41
+    ##           26.32 |      5.11 |  0.04, 10.17
+    ## 
+    ## Plot_treatment: Sod
+    ## 
+    ## total_BSC_cover | Predicted |      95% CI
+    ## -----------------------------------------
+    ##           21.31 |     11.34 | 6.31, 16.37
+    ##           24.00 |     10.95 | 6.16, 15.74
+    ##           26.32 |     10.62 | 6.04, 15.20
+    ## 
+    ## Adjusted for:
+    ## *  Plot = 0 (population-level)
+    ## * Block = 0 (population-level)
 
-#### calculate CIs (using boot.mer method from Sonderegger textbook) ####
-
-  ## still use btw1.preds dataset generated above 
-
-## function to generate the new predicted dataset
-
-btw1.myStats <- function(btw1.star){
-  out <- predict( btw1.star, newdata=btw1.preds, re.form=~0 )
-  return(out)
-}
-
-## bootstrap the dataset
-
-btw1.boot <- lme4::bootMer(btw.reg1, FUN=btw1.myStats, nsim = 1000 )
-
-## get CI from bootstrapped object 
-
-btw1.CI <- confint( btw1.boot,  level=0.95, ci='bca') 
-colnames(btw1.CI) <- c('ci.lwr','ci.upr') 
-btw1.ConfData <- cbind(btw1.preds, btw1.CI)
+``` r
+preds.btw <- preds.btw %>%
+  rename(Plot_treatment = group)
 
 #### plot ####
 
@@ -1595,20 +1507,22 @@ reg_total_btw <- ggplot(Between_plants, aes(x = total_BSC_cover, y = Plant_cover
   ylim(0, 25) +
   # xlim(-1,100) +
   geom_point(color = "black") +
-  geom_ribbon(data = btw1.ConfData,
-            aes(x = total_BSC_cover,
-                ymin = pmax(ci.lwr, 0),   # <- truncate at 0
-                ymax = ci.upr,
+    geom_ribbon(data = preds.btw,
+            aes(x = x,
+                ymin = pmax(conf.low, 0),   # <- truncate at 0
+                ymax = conf.high,
                 fill = Plot_treatment,
                 group = Plot_treatment),
             inherit.aes = FALSE,
             alpha = 0.25,
             colour = NA) +
-  geom_line(data = btw1.ConfData,
-            aes(x = total_BSC_cover, y = fit, group = Plot_treatment,
+  geom_line(data = preds.btw,
+            aes(x = x,
+                y = predicted,
+                group = Plot_treatment,
                 colour = Plot_treatment),
             inherit.aes = FALSE,
-            linewidth = 0.5) +
+            linewidth = .5) +
   ylab("Plant Cover (%)") +
   xlab("Total Biocrust Cover (%)") +
   scale_color_manual(values = pub_palette_1) +
@@ -1706,39 +1620,40 @@ anova(ls1)
     ## LSBC_cover:Plot_treatment 2.05685 2.05685     1 31.978  0.5813 0.4514
 
 ``` r
-## preds
+#### Using ggeffects to predict values ####
 
-ls1.preds <- expand.grid(
-  LSBC_cover = seq(min(OnSod_plants$LSBC_cover, na.rm = TRUE),
-               max(OnSod_plants$LSBC_cover, na.rm = TRUE),
-               length.out = 200),
-  Plot_treatment = levels(OnSod_plants$Plot_treatment)
-)
+preds.ls <- ggpredict(
+  ls1,
+  terms = c("LSBC_cover [all]", "Plot_treatment")) ## random effects set to zero
 
-ls1.preds$fit <- predict(ls1, newdata = ls1.preds, re.form = NA) ## re.form = NA suppresses individual block estimation
+head(preds.ls)
+```
 
-ls1.preds <- as.data.frame(ls1.preds)
+    ## # Predicted values of Plant_cover
+    ## 
+    ## Plot_treatment: Control
+    ## 
+    ## LSBC_cover | Predicted |     95% CI
+    ## -----------------------------------
+    ##       0.00 |      4.57 | 1.41, 7.73
+    ##       1.75 |      4.55 | 1.43, 7.68
+    ##       1.82 |      4.55 | 1.43, 7.68
+    ## 
+    ## Plot_treatment: Sod
+    ## 
+    ## LSBC_cover | Predicted |      95% CI
+    ## ------------------------------------
+    ##       0.00 |      3.65 | -0.01, 7.31
+    ##       1.75 |      3.70 |  0.09, 7.32
+    ##       1.82 |      3.70 |  0.09, 7.32
+    ## 
+    ## Adjusted for:
+    ## *  Plot = 0 (population-level)
+    ## * Block = 0 (population-level)
 
-#### calculate CIs (using boot.mer method from Sonderegger textbook) ####
-
-  ## still use btw1.preds dataset generated above 
-
-## function to generate the new predicted dataset
-
-ls1.myStats <- function(ls1.star){
-  out <- predict( ls1.star, newdata=ls1.preds, re.form=~0 )
-  return(out)
-}
-
-## bootstrap the dataset
-
-ls1.boot <- lme4::bootMer(ls1, FUN=ls1.myStats, nsim = 1000 )
-
-## get CI from bootstrapped object 
-
-ls1.CI <- confint( ls1.boot,  level=0.95, ci='bca') 
-colnames(ls1.CI) <- c('ci.lwr','ci.upr') 
-ls1.ConfData <- cbind(ls1.preds, ls1.CI)
+``` r
+preds.ls <- preds.ls %>%
+  rename(Plot_treatment = group)
 
 #### plot ####
 
@@ -1747,20 +1662,22 @@ reg_ls_on <- ggplot(OnSod_plants,
   ylim(0,25) +
   #  xlim(-1,100) +
   geom_point(color = "black") +
-  geom_ribbon(data = ls1.ConfData,
-            aes(x = LSBC_cover,
-                ymin = pmax(ci.lwr, 0),   # <- truncate at 0
-                ymax = ci.upr,
-                fill = Plot_treatment,
-                group = Plot_treatment),
-            inherit.aes = FALSE,
-            alpha = 0.25,
-            colour = NA) +
-  geom_line(data = ls1.ConfData,
-            aes(x = LSBC_cover, y = fit, group = Plot_treatment,
-                colour = Plot_treatment),
-            inherit.aes = FALSE,
-            linewidth = 0.5) +
+  # geom_ribbon(data = preds.ls,
+  #           aes(x = x,
+  #               ymin = pmax(conf.low, 0),   # <- truncate at 0
+  #               ymax = conf.high,
+  #               fill = Plot_treatment,
+  #               group = Plot_treatment),
+  #           inherit.aes = FALSE,
+  #           alpha = 0.25,
+  #           colour = NA) +
+  # geom_line(data = preds.ls,
+  #           aes(x = x,
+  #               y = predicted,
+  #               group = Plot_treatment,
+  #               colour = Plot_treatment),
+  #           inherit.aes = FALSE,
+  #           linewidth = .5) +
   ylab("Plant Cover (%)") +
   xlab("Late-Successional Biocrust Cover (%)") +
   scale_color_manual(values = pub_palette_2) +
@@ -1779,6 +1696,12 @@ reg_ls_on <- ggplot(OnSod_plants,
 
 reg_ls_on
 ```
+
+    ## Warning: No shared levels found between `names(values)` of the manual scale and the
+    ## data's colour values.
+
+    ## Warning: No shared levels found between `names(values)` of the manual scale and the
+    ## data's fill values.
 
 ![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/predict%20values%20and%20plot%20lsbc%20for%20OnSod-1.png)<!-- -->
 
@@ -1863,27 +1786,6 @@ anova(ls.btw.1)
     ## ---
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
-``` r
-#### get r-squared ####
-
-library(performance)
-
-r2(ls.btw.1)
-```
-
-    ## Warning: Can't compute random effect variances. Some variance components equal
-    ##   zero. Your model may suffer from singularity (see `?lme4::isSingular`
-    ##   and `?performance::check_singularity`).
-    ##   Solution: Respecify random structure! You may also decrease the
-    ##   `tolerance` level to enforce the calculation of random effect variances.
-
-    ## Random effect variances not available. Returned R2 does not account for random effects.
-
-    ## # R2 for Mixed Models
-    ## 
-    ##   Conditional R2: NA
-    ##      Marginal R2: 0.185
-
 Plot and get predicted values.
 
 ``` r
@@ -1901,39 +1803,40 @@ anova(ls.btw.1)
     ## Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
 
 ``` r
-## preds
+#### Using ggeffects to predict values ####
 
-ls.btw.preds <- expand.grid(
-  LSBC_cover = seq(min(Between_plants$LSBC_cover, na.rm = TRUE),
-               max(Between_plants$LSBC_cover, na.rm = TRUE),
-               length.out = 200),
-  Plot_treatment = levels(Between_plants$Plot_treatment)
-)
+preds.ls.btw <- ggpredict(
+  ls.btw.1,
+  terms = c("LSBC_cover [all]", "Plot_treatment")) ## random effects set to zero
 
-ls.btw.preds$fit <- predict(ls.btw.1, newdata = ls.btw.preds, re.form = NA) ## re.form = NA suppresses individual block estimation
+head(preds.ls.btw)
+```
 
-ls.btw.preds <- as.data.frame(ls.btw.preds)
+    ## # Predicted values of Plant_cover
+    ## 
+    ## Plot_treatment: Control
+    ## 
+    ## LSBC_cover | Predicted |      95% CI
+    ## ------------------------------------
+    ##       0.00 |      3.66 | 0.24,  7.07
+    ##       1.54 |      3.85 | 0.56,  7.14
+    ##       1.64 |      3.86 | 0.58,  7.15
+    ## 
+    ## Plot_treatment: Sod
+    ## 
+    ## LSBC_cover | Predicted |      95% CI
+    ## ------------------------------------
+    ##       0.00 |      7.38 | 3.76, 10.99
+    ##       1.54 |      7.21 | 3.71, 10.72
+    ##       1.64 |      7.20 | 3.71, 10.70
+    ## 
+    ## Adjusted for:
+    ## *  Plot = 0 (population-level)
+    ## * Block = 0 (population-level)
 
-#### calculate CIs (using boot.mer method from Sonderegger textbook) ####
-
-  ## still use btw1.preds dataset generated above 
-
-## function to generate the new predicted dataset
-
-ls.btw.myStats <- function(ls.btw.star){
-  out <- predict( ls.btw.star, newdata=ls.btw.preds, re.form=~0 )
-  return(out)
-}
-
-## bootstrap the dataset
-
-ls.btw.boot <- lme4::bootMer(ls.btw.1, FUN=ls.btw.myStats, nsim = 1000 )
-
-## get CI from bootstrapped object 
-
-ls.btw.CI <- confint( ls.btw.boot,  level=0.95, ci='bca') 
-colnames(ls.btw.CI) <- c('ci.lwr','ci.upr') 
-ls.btw.ConfData <- cbind(ls.btw.preds, ls.btw.CI)
+``` r
+preds.ls.btw <- preds.ls.btw %>%
+  rename(Plot_treatment = group)
 
 #### plot ####
 
@@ -1942,20 +1845,22 @@ reg_ls_btw <- ggplot(Between_plants,
   ylim(0,25) +
   # xlim(-1,100) +
   geom_point(color = "black") +
-  geom_ribbon(data = ls.btw.ConfData,
-            aes(x = LSBC_cover,
-                ymin = pmax(ci.lwr, 0),   # <- truncate at 0
-                ymax = ci.upr,
+  geom_ribbon(data = preds.ls.btw,
+            aes(x = x,
+                ymin = pmax(conf.low, 0),   # <- truncate at 0
+                ymax = conf.high,
                 fill = Plot_treatment,
                 group = Plot_treatment),
             inherit.aes = FALSE,
             alpha = 0.25,
             colour = NA) +
-  geom_line(data = ls.btw.ConfData,
-            aes(x = LSBC_cover, y = fit, group = Plot_treatment,
+  geom_line(data = preds.ls.btw,
+            aes(x = x,
+                y = predicted,
+                group = Plot_treatment,
                 colour = Plot_treatment),
             inherit.aes = FALSE,
-            linewidth = 0.5) +
+            linewidth = .5) +
   ylab("Plant Cover (%)") +
   xlab("Late-Successional Biocrust Cover (%)") +
   scale_color_manual(values = pub_palette_1) +
@@ -2005,14 +1910,28 @@ plants_bsc_all <- plot_grid(
   ncol = 2,
   align = "hv"
 )
+```
 
+    ## Warning: No shared levels found between `names(values)` of the manual scale and the
+    ## data's colour values.
+
+    ## Warning: No shared levels found between `names(values)` of the manual scale and the
+    ## data's fill values.
+
+    ## Warning: No shared levels found between `names(values)` of the manual scale and the
+    ## data's colour values.
+
+    ## Warning: No shared levels found between `names(values)` of the manual scale and the
+    ## data's fill values.
+
+``` r
 plants_bsc_all
 ```
 
 ![](Plant_Biocrust_Analysis_Sods_files/figure-gfm/Plants%20BSC%20graphs-1.png)<!-- -->
 
 ``` r
-ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/plants_bsc_regs.pdf", plot = plants_bsc_all, width = 12, height = 10)
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/plants_bsc_regs.pdf", plot = plants_bsc_all, width = 12, height = 10)
 ```
 
 In terms of significance, there are no significant predictors for A, but

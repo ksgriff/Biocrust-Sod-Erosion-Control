@@ -712,6 +712,16 @@ lsbc_sum_trt <- data %>%
   summarise(Mean = mean(lsbc_cover), SD = sd(lsbc_cover)) %>%
   mutate(SE = SD/sqrt(30)) ## 10 blocks with 1 rep of each treatment = 10 reps per time period, 30 total per treatment
 
+## pring out to see differences 
+
+data %>% 
+  group_by(Treatment) %>%
+  summarise(
+    n = n(),
+    mean = mean(lsbc_cover), 
+    sd = sd(lsbc_cover),
+    se = sd/sqrt(n))
+
 lsbc_sum_trt <- lsbc_sum_trt %>%
   mutate(ymin = Mean-SE,
          ymax = Mean+SE) 
@@ -1242,4 +1252,6 @@ bsc_boxes
 
 ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/capsule_bsc_box.pdf", plot = bsc_boxes, width = 9, height = 8)
 ```
+
+
 

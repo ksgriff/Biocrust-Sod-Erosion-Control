@@ -283,7 +283,7 @@ pairs(trt.szn.tran, type = "tukey")
 LC.mod3_cld.trt <- cld(trt.emm.tran, Letters = letters)
 
 # cleanup by removing the spaces in front of letters
-LC.mod3_cld.trt$.group <- trimws(LC.mod4_cld.trt$.group)
+LC.mod3_cld.trt$.group <- trimws(LC.mod3_cld.trt$.group)
 
 ## szn only 
 
@@ -306,7 +306,7 @@ pairs(trt.szn.all)
 #### Backtransformed estimates (just to see on response scale) ####
 
 ## create object describing what we did in the model 
-LC.rg <- ref_grid(LC_mod4, tran = "asin.sqrt")
+LC.rg <- ref_grid(LC_mod3, tran = "asin.sqrt")
 
 ## Backtransformed Emmeans for just Treatments
 
@@ -786,21 +786,21 @@ lsbc_trt_sqrt <- ggplot() +
               width = 0.2,
               alpha = 0.6,
               height = 0) +
-  geom_point(data = LSBC.mod3.cld_trt,
+  geom_point(data = LSBC.mod2.cld_trt,
            aes(x = Treatment, y = emmean, color = Treatment),
              size = 3, 
              color = "black") +
-  geom_errorbar(data = LSBC.mod3.cld_trt,
+  geom_errorbar(data = LSBC.mod2.cld_trt,
                 aes(x = Treatment,
                     ymin = emmean - SE,
                     ymax = emmean + SE),
                 width = 0.15,
                 linewidth = 0.6) +
- geom_text(data = LSBC.mod3.cld_trt,
+ geom_text(data = LSBC.mod2.cld_trt,
           inherit.aes = FALSE,
-          x = LSBC.mod3.cld_trt$Treatment,
-          y = LSBC.mod3.cld_trt$upper.CL,
-          label = LSBC.mod3.cld_trt$.group,
+          x = LSBC.mod2.cld_trt$Treatment,
+          y = LSBC.mod2.cld_trt$upper.CL,
+          label = LSBC.mod2.cld_trt$.group,
           vjust = -0.6,
           size = 5) +
   scale_color_manual(values = lc_colors) +
@@ -837,7 +837,7 @@ lsbc_sum_szn <- lsbc_sum_szn %>%
 
 lsbc_sum_szn <- lsbc_sum_szn %>%
   left_join(
-    LSBC.mod3.cld_szn %>% 
+    LSBC.mod2.cld_szn %>% 
       dplyr::select(Season, .group),
     by = c("Season")
   )

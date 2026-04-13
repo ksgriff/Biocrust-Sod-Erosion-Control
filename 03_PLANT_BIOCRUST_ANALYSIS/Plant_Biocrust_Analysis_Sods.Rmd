@@ -772,22 +772,22 @@ reg_total_btw <- ggplot(Between_plants, aes(x = total_BSC_cover, y = Plant_cover
   ylim(0, 25) +
   # xlim(-1,100) +
   geom_point(color = "black") +
-    geom_ribbon(data = preds.btw,
-            aes(x = x,
-                ymin = pmax(conf.low, 0),   # <- truncate at 0
-                ymax = conf.high,
-                fill = Plot_treatment,
-                group = Plot_treatment),
-            inherit.aes = FALSE,
-            alpha = 0.25,
-            colour = NA) +
-  geom_line(data = preds.btw,
-            aes(x = x,
-                y = predicted,
-                group = Plot_treatment,
-                colour = Plot_treatment),
-            inherit.aes = FALSE,
-            linewidth = .5) +
+  # geom_ribbon(data = preds.btw,
+  #           aes(x = x,
+  #               ymin = pmax(conf.low, 0),   # <- truncate at 0
+  #               ymax = conf.high,
+  #               fill = Plot_treatment,
+  #               group = Plot_treatment),
+  #           inherit.aes = FALSE,
+  #           alpha = 0.25,
+  #           colour = NA) +
+  # geom_line(data = preds.btw,
+  #           aes(x = x,
+  #               y = predicted,
+  #               group = Plot_treatment,
+  #               colour = Plot_treatment),
+  #           inherit.aes = FALSE,
+  #           linewidth = .5) +
   ylab("Plant Cover (%)") +
   xlab("Total Biocrust Cover (%)") +
   scale_color_manual(values = pub_palette_1) +

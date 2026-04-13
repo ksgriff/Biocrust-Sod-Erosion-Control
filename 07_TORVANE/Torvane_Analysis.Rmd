@@ -22,7 +22,7 @@ knitr::opts_chunk$set(echo = TRUE)
 
 ```{r}
 ## Raw data file (just frame data, need to recalculate metrics)
-torvane_penetrometer <- read.csv("01_DATA_FILES/torvane_penetrometer.csv")
+torvane_penetrometerROWE <- read.csv("01_DATA_FILES/torvane_penetrometerROWE.csv")
 ```
 
 ## 00.b Load Packages
@@ -52,11 +52,11 @@ Final graphs prepared by Keven Griffen.
 
 ```{r cleaning}
 
-summary(torvane_penetrometer)
+summary(torvane_penetrometerROWE)
 
-na.omit(torvane_penetrometer)
+na.omit(torvane_penetrometerROWE)
 
-torvane_penetrometer <-within(torvane_penetrometer, {
+torvane_penetrometerROWE <-within(torvane_penetrometerROWE, {
   
   plot<-factor(Plot) 
   subplot<-factor(Subplot) 
@@ -65,10 +65,10 @@ torvane_penetrometer <-within(torvane_penetrometer, {
   date<-factor(Date)})
 
 
-summary(torvane_penetrometer)
+summary(torvane_penetrometerROWE)
 
 #check the structure of the dataset
-str(torvane_penetrometer)
+str(torvane_penetrometerROWE)
 
 ```
 
@@ -76,51 +76,38 @@ str(torvane_penetrometer)
 
 ```{r model fitting}
 
-m1Tor <- lmer(Torvane_kg ~ date * treatment +(1|block/subplot), data=torvane_penetrometer)
+m1Tor <- lmer(Torvane_kg ~ date * treatment +(1|block/plot/subplot), data=torvane_penetrometerROWE)
 anova(m1Tor)
-plot(m1Tor) #not great "<" shape with outliers
+plot(m1Tor) #not great "<" shape 
 
-m2SQTor <- lmer(sqrt(Torvane_kg) ~ date * treatment +(1|block/subplot), data=torvane_penetrometer)
+m2SQTor <- lmer(sqrt(Torvane_kg) ~ date * treatment +(1|block/plot/subplot), data=torvane_penetrometerROWE)
 anova(m2SQTor)
-plot(m2SQTor)#looks good.still has a couple of outliers
+plot(m2SQTor)#looks good
 
-m3rankTor <- lmer(rank(Torvane_kg) ~ date * treatment +(1|block/subplot), data=torvane_penetrometer)
-anova(m3rankTor)
-plot(m3rankTor) #tried for funsies, but not as good
+summary(m2SQTor)
 
-#### see analysis without outliers greater than 10 ####
-torvane_penetrometerno_outliers <- torvane_penetrometer %>%
-  filter(Torvane_kg <= 10)
+Anova(m2SQTor)
 
-m1TorNO <- lmer(Torvane_kg ~ date * treatment +(1|block/subplot), data=torvane_penetrometerno_outliers)
-anova(m1TorNO)
-plot(m1TorNO) # something of a "<" shape
-
-m2SQTorNO <- lmer(sqrt(Torvane_kg) ~ date * treatment +(1|block/subplot), data=torvane_penetrometerno_outliers)
-anova(m2SQTorNO)
-plot(m2SQTorNO)#looks good!!
 
 ##QQ plot
 
 # Extract the residuals and create the QQ plot
-qqnorm(resid(m2SQTorNO), main = "Q-Q Plot of ResidualsSQRT")
+qqnorm(resid(m2SQTor), main = "Q-Q Plot of ResidualsSQRT")
 
 # Add a reference line to the plot to visually check for normality
-qqline(resid(m2SQTorNO)) 
+qqline(resid(m2SQTor)) 
 
 ```
 
-Want to go ahead and graph both with and without outliers. 
-
 # 04. Prelim Plots and Post-hoc Analyses
 
-First up: plots for regular data, outliers retained, comparisons based on sqrt model(m2SQTor)
+Comparisons based on sqrt model(m2SQTor)
 
-```{r early plots outliers retained}
+```{r early plots}
 
 #rename treatments
 
-torvane_penetrometer <- torvane_penetrometer %>%
+torvane_penetrometerROWE <- torvane_penetrometerROWE %>%
   mutate(
     treatment = dplyr::recode(
       treatment,
@@ -129,10 +116,11 @@ torvane_penetrometer <- torvane_penetrometer %>%
     )
   )
 
-summary(torvane_penetrometer)
+summary(torvane_penetrometerROWE)
 
 #box plot
-treatment_year_boxplot <- ggplot(data = torvane_penetrometer, aes(x = treatment, y = Torvane_kg, fill = treatment)) +
+
+treatment_year_boxplot <- ggplot(data = torvane_penetrometerROWE, aes(x = treatment, y = Torvane_kg, fill = treatment)) +
   geom_boxplot() +
   facet_grid(~date)+
   labs(
@@ -145,66 +133,24 @@ treatment_year_boxplot <- ggplot(data = torvane_penetrometer, aes(x = treatment,
 
 treatment_year_boxplot
 
-```
+#### emmeans & CLD ####
 
-Now try without outliers. 
+## season 
 
-```{r prelim plots outliers removed}
+emm_szn <- emmeans(m2SQTor, ~date)
+pairs(emm_szn)
 
-#box plot
-treatment_year_boxplot <- ggplot(data = torvane_penetrometerno_outliers, aes(x = treatment, y = Torvane_kg, fill = treatment)) +
-  geom_boxplot() +
-  facet_grid(~date)+
-  labs(
-    x = "Treatment",
-    y = "Torvane (kg/cm2)"
-  )+
-  
-  theme_light() +
-  theme(legend.position = "none")
-
-treatment_year_boxplot
-
-#### Get post-hoc tukey test values ####
-
-emm_letters <- emmeans(m2SQTorNO, ~ treatment | date)
-
-letters_df <- cld(
-  emm_letters,
-  adjust = "tukey",
-  Letters = letters
-) %>%
+letters_df <- cld(emm_szn,
+                  adjust = "tukey",
+                  Letters = LETTERS) %>%
   mutate(.group = gsub(" ", "", .group))
 
-## create y postions for letters
-letter_positions <- torvane_penetrometerno_outliers %>%
-  group_by(date, treatment) %>%
-  summarise(
-    y_pos = max(Torvane_kg, na.rm = TRUE) + 0.2,
-    .groups = "drop"
-  )
+## treatment
 
-##join positions to letters
-
-letters_plot <- letters_df %>%
-  left_join(letter_positions, by = c("date", "treatment"))
-
-##add letters to figure
-treatment_year_boxplot +
-  geom_text(
-    data = letters_plot,
-    aes(
-      x = treatment,
-      y = y_pos,
-      label = .group
-    ),
-    inherit.aes = FALSE,
-    size = 5
-  )
+emm_trt <- emmeans(m2SQTor, ~treatment)
+pairs(emm_trt)
 
 ```
-
-For the paper, we're mainly interested in presenting the results with the outliers removed, but we want high-quality plots of both (include the outlier-retained plot as a supplementary fig). Letters not necessary for the outlier-inclusive plots because treatment:date not significant (date significant but nothing else).
 
 # 05. Pub Plots
 
@@ -216,29 +162,18 @@ ero_pal <- c(
   "Sod" = "#008837"
 )
 
-#### Recode treatments in no_outlier data
-
-torvane_penetrometerno_outliers <- torvane_penetrometerno_outliers %>%
-  mutate(
-    treatment = dplyr::recode(
-      treatment,
-      Treated = "Sod",
-      Control = "No sod"
-    )
-  )
-
 #### Calculate mean and SE for each Season and Treatment combo ####
 
 ## Create new column for Date as month. year 
 
-torvane_penetrometerno_outliers <- torvane_penetrometerno_outliers %>%
+torvane_penetrometerROWE <- torvane_penetrometerROWE %>%
   mutate(
     Date_leg = case_when(
       Date == "12/17/2023" ~ "Dec. 2023",
       Date == "2/1/2025" ~ "Feb. 2025")) %>%
   mutate(Date_leg = as.factor(Date_leg))
 
-tor.no_sum <- torvane_penetrometerno_outliers %>%
+tor_sum <- torvane_penetrometerROWE %>%
   group_by(Date_leg, treatment) %>%
   summarise(
     mean = mean(Torvane_kg, na.rm = TRUE),
@@ -248,7 +183,7 @@ tor.no_sum <- torvane_penetrometerno_outliers %>%
     .groups = "drop"
   )
 
-tor.no_sum <- tor.no_sum %>%
+tor_sum <- tor_sum %>%
   mutate(ymin = mean-SE,
          ymax = mean+SE) 
 
@@ -256,164 +191,21 @@ tor.no_sum <- tor.no_sum %>%
 
 letters_df <- letters_df %>%
   mutate(
-    treatment = dplyr::recode(
-      treatment,
-      Treated = "Sod",
-      Control = "No sod"
-    )
-  ) %>%
-  mutate(
     Date_leg = case_when(
       date == "12/17/2023" ~ "Dec. 2023",
       date == "2/1/2025" ~ "Feb. 2025")) %>%
-  mutate(Date_leg = as.factor(Date_leg)) %>%
-  dplyr::select(-date)
-
-## do the join 
-tor.no_sum <- tor.no_sum %>%
-  left_join(
-    letters_df %>% 
-      dplyr::select(treatment, Date_leg, .group),
-    by = c("treatment", "Date_leg")
-  )
+  mutate(letter_height = case_when(Date_leg == "Dec. 2023" ~ 6,
+                                   TRUE ~ 6))
 
 ```
 
 Now plot
 
-```{r pub plot no outliers}
-
-tor.no_plot <- ggplot() +
-  ylim(0, 10) +
-  geom_jitter(data = torvane_penetrometerno_outliers,
-              aes(x = treatment, y = Torvane_kg, color = treatment),
-              width = 0.2,
-              alpha = 0.5,
-              height = 0) +
-  geom_point(data = tor.no_sum,
-           aes(x = treatment, y = mean, color = treatment),
-             size = 3, 
-             color = "black") +
-  geom_errorbar(data = tor.no_sum,
-                aes(x = treatment,
-                    ymin = mean - SE,
-                    ymax = mean + SE),
-                width = 0.15,
-                linewidth = 0.6) +
- geom_text(data = tor.no_sum,
-          inherit.aes = FALSE,
-          x = tor.no_sum$treatment,
-          y = tor.no_sum$ymax,
-          label = tor.no_sum$.group,
-          vjust = -0.6,
-          size = 6) +
-  facet_wrap(~ Date_leg, ncol = 2) +
-  scale_color_manual(values = ero_pal) +
-  ylab("Torvane Resistance (kg/cm2)") +
-  xlab(NULL) +
-  labs(
-    color = "Treatment") +
-  theme_light() +
-  theme(
-    strip.background = element_rect(fill = "black"),
-    strip.text = element_text(color = "white", size = 12),
-    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
-    axis.text.y = element_text(size = 12, color = "black"),
-    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
-    legend.position = "none"
-  )
-
-tor.no_plot
-
-#### As Violin Plot ####
-
-tor.no_plot_violin <- ggplot() +
-  ylim(0, 10) +
-  geom_violin(
-    data = torvane_penetrometerno_outliers,
-    aes(x = treatment, y = Torvane_kg, fill = treatment),
-    alpha = 0.2,
-    width = 0.8,
-    trim = FALSE,
-    color = NA
-  ) +
-  geom_jitter(data = torvane_penetrometerno_outliers,
-              aes(x = treatment, y = Torvane_kg, color = treatment),
-              width = 0.2,
-              alpha = 0.5,
-              height = 0) +
-  geom_point(data = tor.no_sum,
-           aes(x = treatment, y = mean, color = treatment),
-             size = 3, 
-             color = "black") +
-  geom_errorbar(data = tor.no_sum,
-                aes(x = treatment,
-                    ymin = mean - SE,
-                    ymax = mean + SE),
-                width = 0.15,
-                linewidth = 0.6) +
- geom_text(data = tor.no_sum,
-          inherit.aes = FALSE,
-          x = tor.no_sum$treatment,
-          y = tor.no_sum$ymax,
-          label = tor.no_sum$.group,
-          vjust = -0.6,
-          size = 6) +
-  facet_wrap(~ Date_leg, ncol = 2) +
-  scale_color_manual(values = ero_pal) +
-  scale_fill_manual(values = ero_pal) +
-  ylab("Torvane Resistance (kg/cm2)") +
-  xlab(NULL) +
-  labs(
-    color = "Treatment") +
-  theme_light() +
-  theme(
-    strip.background = element_rect(fill = "black"),
-    strip.text = element_text(color = "white", size = 12),
-    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
-    axis.text.y = element_text(size = 12, color = "black"),
-    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
-    legend.position = "none"
-  )
-
-tor.no_plot_violin
-
-ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/tor_noOut.tif", plot = tor.no_plot_violin, width = 6, height = 5)
-
-```
-
-Now we can make similar plots, just without the letters, for the outlier inclusive pieces. 
-
-## 05.b Outlier-Inclusive
-
-```{r pub-plot prep outlier inclusive}
-
-torvane_penetrometer <- torvane_penetrometer %>%
-  mutate(
-    Date_leg = case_when(
-      Date == "12/17/2023" ~ "Dec. 2023",
-      Date == "2/1/2025" ~ "Feb. 2025")) %>%
-  mutate(Date_leg = as.factor(Date_leg))
-
-tor_sum <- torvane_penetrometer %>%
-  group_by(Date_leg, treatment) %>%
-  summarise(
-    mean = mean(Torvane_kg, na.rm = TRUE),
-    SD   = sd(Torvane_kg, na.rm = TRUE),
-    n    = n(),
-    SE   = SD / sqrt(n),
-    .groups = "drop"
-  )
-
-```
-
-Plot now. 
-
-```{r pub-plot with outliers}
+```{r pub plot}
 
 tor_plot <- ggplot() +
-  ylim(0, 17) +
-  geom_jitter(data = torvane_penetrometer,
+  ylim(0, 9) +
+  geom_jitter(data = torvane_penetrometerROWE,
               aes(x = treatment, y = Torvane_kg, color = treatment),
               width = 0.2,
               alpha = 0.5,
@@ -424,10 +216,17 @@ tor_plot <- ggplot() +
              color = "black") +
   geom_errorbar(data = tor_sum,
                 aes(x = treatment,
-                    ymin = mean - SE,
-                    ymax = mean + SE),
+                    ymin = ymin,
+                    ymax = ymax),
                 width = 0.15,
                 linewidth = 0.6) +
+ geom_text(data = letters_df,
+          inherit.aes = FALSE,
+          x = 1.5,
+          y = 8,
+          label = letters_df$.group,
+          vjust = -0.6,
+          size = 6) +
   facet_wrap(~ Date_leg, ncol = 2) +
   scale_color_manual(values = ero_pal) +
   ylab("Torvane Resistance (kg/cm2)") +
@@ -440,25 +239,25 @@ tor_plot <- ggplot() +
     strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
     axis.text.y = element_text(size = 12, color = "black"),
-    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
     legend.position = "none"
   )
 
 tor_plot
 
-#### Violin Plot ####
+#### As Violin Plot ####
 
 tor_plot_violin <- ggplot() +
-  ylim(0, 17) +
+  ylim(0, 10) +
   geom_violin(
-    data = torvane_penetrometer,
+    data = torvane_penetrometerROWE,
     aes(x = treatment, y = Torvane_kg, fill = treatment),
     alpha = 0.2,
     width = 0.8,
     trim = FALSE,
     color = NA
   ) +
-  geom_jitter(data = torvane_penetrometer,
+  geom_jitter(data = torvane_penetrometerROWE,
               aes(x = treatment, y = Torvane_kg, color = treatment),
               width = 0.2,
               alpha = 0.5,
@@ -473,6 +272,13 @@ tor_plot_violin <- ggplot() +
                     ymax = mean + SE),
                 width = 0.15,
                 linewidth = 0.6) +
+ geom_text(data = letters_df,
+          inherit.aes = FALSE,
+          x = 1.5,
+          y = 8,
+          label = letters_df$.group,
+          vjust = -0.6,
+          size = 6) +
   facet_wrap(~ Date_leg, ncol = 2) +
   scale_color_manual(values = ero_pal) +
   scale_fill_manual(values = ero_pal) +
@@ -486,11 +292,55 @@ tor_plot_violin <- ggplot() +
     strip.text = element_text(color = "white", size = 12),
     axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
     axis.text.y = element_text(size = 12, color = "black"),
-    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 15)),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
     legend.position = "none"
   )
 
 tor_plot_violin
 
+#### Boxplot Version ####
+
+tor_box <- ggplot() +
+  ylim(0, 8.5) +
+  geom_boxplot(
+    data = torvane_penetrometerROWE,
+    aes(x = treatment, y = Torvane_kg, fill = treatment),
+    alpha = 0.2,
+    color = "black") +
+  geom_jitter(data = torvane_penetrometerROWE,
+              aes(x = treatment, y = Torvane_kg, color = treatment),
+              width = 0.2,
+              alpha = 0.5,
+              height = 0) +
+  geom_text(data = letters_df,
+            inherit.aes = FALSE,
+            x = 1.5,
+            y = letters_df$letter_height,
+            label = letters_df$.group,
+            vjust = -0.6,
+            size = 6) +
+  facet_wrap(~ Date_leg, ncol = 2) +
+  scale_color_manual(values = ero_pal) +
+  scale_fill_manual(values = ero_pal) +
+  ylab("Torvane Resistance (kg/cm2)") +
+  xlab(NULL) +
+  labs(
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
+    legend.position = "none"
+  )
+
+tor_box
+
+
+ggsave("/Users/kgriffen/Documents/GRAD_SCHOOL/Grad_School/Projects/SRP_Erosion_Resistance/FIGURES/tor_noOut.tif", plot = tor.no_plot_violin, width = 6, height = 5)
+
 ```
+
 

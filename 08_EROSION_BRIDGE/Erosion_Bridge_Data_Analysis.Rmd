@@ -117,7 +117,7 @@ EB_long <- ErosionBridgeDataRoweDarrenDataOnly |>
     values_to = "Change"
   ) |>
   mutate(
-    Year = recode(
+    Year = dplyr::recode(
       Year,
       change24minus23 = "2023–2024",      
           change25minus24 = "2024–2025"
@@ -129,7 +129,7 @@ EB_long <- ErosionBridgeDataRoweDarrenDataOnly |>
 
 EB_long <- EB_long %>%
   mutate(
-    treatment = recode(
+    treatment = dplyr::recode(
       treatment,
       T = "Sod",
       C = "No sod"
@@ -181,7 +181,7 @@ cld(emm_year)
 EB_letters <- cld(
   emm_year,
   adjust = "tukey",
-  Letters = letters
+  Letters = LETTERS
 ) %>%
   mutate(.group = gsub(" ", "", .group))
 
@@ -211,7 +211,7 @@ ero_pal <- c(
 
 
 EB_letters <- EB_letters %>%
-  mutate(y = c(4.5, 5)) 
+  mutate(y = c(4.5, 4.5)) 
 
 
 EB_plot_violin <- ggplot(data = EB_long) +
@@ -239,12 +239,12 @@ EB_plot_violin <- ggplot(data = EB_long) +
                     ymax = mean + se),
                 width = 0.15,
                 linewidth = 0.6) +
- # geom_text(data = EB_letters,
- #          inherit.aes = FALSE,
- #          x = 1.5,
- #          y = EB_letters$y,
- #          label = EB_letters$.group,
- #          size = 6) +
+ geom_text(data = EB_letters,
+          inherit.aes = FALSE,
+          x = 1.5,
+          y = EB_letters$y,
+          label = EB_letters$.group,
+          size = 6) +
   facet_wrap(~ Year, ncol = 2) +
   scale_color_manual(values = ero_pal) +
   scale_fill_manual(values = ero_pal) +
@@ -263,6 +263,46 @@ EB_plot_violin <- ggplot(data = EB_long) +
   )
 
 EB_plot_violin
+
+#### Boxplot Style ####
+
+EB_box <- ggplot(data = EB_long) +
+  ylim(-4, 5) +
+  geom_boxplot(
+    data = EB_long,
+    aes(x = treatment, y = Change, fill = treatment),
+    alpha = 0.2,
+    color = "black"
+  ) +
+  geom_jitter(data = EB_long,
+              aes(x = treatment, y = Change, color = treatment),
+              width = 0.2,
+              alpha = 0.5,
+              height = 0) +
+ geom_text(data = EB_letters,
+          inherit.aes = FALSE,
+          x = 1.5,
+          y = EB_letters$y,
+          label = EB_letters$.group,
+          size = 6) +
+  facet_wrap(~ Year, ncol = 2) +
+  scale_color_manual(values = ero_pal) +
+  scale_fill_manual(values = ero_pal) +
+  ylab("Change in distance to soil surface (cm)") +
+  xlab(NULL) +
+  labs(
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
+    legend.position = "none"
+  )
+
+EB_box
 
 
 ```

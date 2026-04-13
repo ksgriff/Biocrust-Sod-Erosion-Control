@@ -68,9 +68,12 @@ summary(SRP_Soil_Stability_RAW)
 
 ```{r Mixed Models for Soil Stability}
 
-m1ss <- lmer(Stability_Class ~ treatment*date +(1|block/Subplot), data = SRP_Soil_Stability_RAW)
+m1ss <- lmer(Stability_Class ~ treatment*date +(1|block/plot/Subplot), data = SRP_Soil_Stability_RAW)
+
 anova(m1ss)
+
 plot(m1ss)
+
 summary(m1ss)
 
 # Extract the residuals and create the QQ plot
@@ -80,7 +83,7 @@ qqnorm(resid(m1ss), main = "Q-Q Plot of Residuals Normal")
 qqline(resid(m1ss))## line curves off at the top
 AIC(m1ss) ##459.3954
 
-m2ss <- lmer(sqrt(Stability_Class) ~ treatment*date +(1|block/Subplot), data = SRP_Soil_Stability_RAW)
+m2ss <- lmer(sqrt(Stability_Class) ~ treatment*date +(1|block/plot/Subplot), data = SRP_Soil_Stability_RAW)
 anova(m2ss)
 plot(m2ss)
 summary(m2ss)
@@ -91,7 +94,7 @@ qqnorm(resid(m2ss), main = "Q-Q Plot of ResidualsSQRT")
 qqline(resid(m2ss)) #worse
 AIC(m2ss) ##457.2175
 
-m3ss <- lmer(log(Stability_Class+1) ~ treatment*date +(1|block/Subplot), data = SRP_Soil_Stability_RAW)
+m3ss <- lmer(log(Stability_Class+1) ~ treatment*date +(1|block/plot/Subplot), data = SRP_Soil_Stability_RAW)
 anova(m3ss)
 plot(m3ss)
 summary(m3ss)
@@ -222,7 +225,11 @@ SA_sum <- SA_sum %>%
     letters_df %>% 
       dplyr::select(treatment, Date_leg, .group),
     by = c("treatment", "Date_leg")
-  )
+  ) 
+
+SA_sum <- SA_sum %>%
+  mutate(letter_height = case_when(.group == "a" ~ 3.25,
+                                   TRUE ~ 4.25))
 
 ```
 
@@ -324,6 +331,57 @@ SAS_plot_violin <- ggplot() +
   )
 
 SAS_plot_violin
+
+#### Last try--show as boxplot? 
+
+SAS_box <- ggplot() +
+  ylim(0, 6) +
+  geom_boxplot(
+    data = SRP_Soil_Stability_RAW,
+    aes(x = treatment, y = Stability_Class, fill = treatment),
+    alpha = 0.2,
+    color = "black"
+  ) +
+  geom_jitter(data = SRP_Soil_Stability_RAW,
+              aes(x = treatment, y = Stability_Class, color = treatment),
+              width = 0.2,
+              alpha = 0.8,
+              height = 0) +
+  # geom_point(data = SA_sum,
+  #          aes(x = treatment, y = mean, color = treatment),
+  #            size = 3, 
+  #            color = "black") +
+  # geom_errorbar(data = SA_sum,
+  #               aes(x = treatment,
+  #                   ymin = mean - SE,
+  #                   ymax = mean + SE),
+  #               width = 0.15,
+  #               linewidth = 0.6) +
+ geom_text(data = SA_sum,
+          inherit.aes = FALSE,
+          x = SA_sum$treatment,
+          y = SA_sum$letter_height,
+          label = SA_sum$.group,
+          vjust = -0.6,
+          size = 6) +
+  facet_wrap(~ Date_leg, ncol = 2) +
+  scale_color_manual(values = ero_pal) +
+  scale_fill_manual(values = ero_pal) +
+  ylab("Soil Stability Class") +
+  xlab(NULL) +
+  labs(
+    color = "Treatment") +
+  theme_light() +
+  theme(
+    strip.background = element_rect(fill = "black"),
+    strip.text = element_text(color = "white", size = 12),
+    axis.text.x = element_text(size = 12, color = "black", margin = margin(t = 10)),
+    axis.text.y = element_text(size = 12, color = "black"),
+    axis.title.y = element_text(size = 12, color = "black", margin = margin(r = 10)),
+    legend.position = "none"
+  )
+
+SAS_box
 
 ```
 

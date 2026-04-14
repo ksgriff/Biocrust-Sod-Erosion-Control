@@ -508,9 +508,9 @@ lc_box <- ggplot(data = data) +
   ylim(0, 105) +
   geom_jitter(
     aes(
-      x = Season,
+      x = Treatment,
       y = lc_cover,
-      color = Treatment),
+      color = Season),
     position = position_jitterdodge(
       jitter.width  = 0.25,
       jitter.height = 0,   
@@ -519,9 +519,9 @@ lc_box <- ggplot(data = data) +
     size = 2.5) +
   geom_boxplot(
     aes(
-      x = Season,
+      x = Treatment,
       y = lc_cover,
-      fill = Treatment),
+      fill = Season),
     color = "black",
     alpha = 0.2) +
   ### RAW means and SEs ####
@@ -545,15 +545,15 @@ lc_box <- ggplot(data = data) +
   #   position = position_dodge(width = 0.8),
   #   color = "black",
   #   width = 0.3) +
- geom_text(data = lc_sum_szn,
-          inherit.aes = FALSE,
-          x = lc_sum_szn$Season,
-          y = lc_sum_szn$letter_height,
-          label = lc_sum_szn$.group,
-          vjust = -0.6,
-          size = 5) +
-  scale_color_manual(values = lc_colors) +
-  scale_fill_manual(values = lc_colors) +
+ # geom_text(data = lc_sum_szn,
+ #          inherit.aes = FALSE,
+ #          x = lc_sum_szn$Season,
+ #          y = lc_sum_szn$letter_height,
+ #          label = lc_sum_szn$.group,
+ #          vjust = -0.6,
+ #          size = 5) +
+  scale_color_manual(values = season_pal) +
+  scale_fill_manual(values = season_pal) +
   ylab("Light Cyanobacterial Biocrust Cover (%)") +
   xlab(NULL) +
   theme_light() +
@@ -644,6 +644,8 @@ pairs(emm_trt, type = "tukey")
 emm_szn <- emmeans(LSBC.mod2, ~Season)
 
 pairs(emm_szn, type = "tukey")
+
+cld(emm_szn)
 
 ## all 
 
@@ -909,6 +911,10 @@ Confirms that: 1) capsules have the highest cover when averaged over season. Cap
 
 ```{r LSBC capsule box-plots}
 
+season_pal = c("March 2024" = "#56B4E9", 
+              "October 2024" = "#009E73", 
+              "March 2025" = "#D55E00")
+
 #### Summarize by season AND treatment ####
 
 lsbc_sum_all <- data %>%
@@ -1000,8 +1006,8 @@ lsbc_box <- ggplot(data = data) +
           label = lsbc_sum_trt$.group,
           vjust = -0.6,
           size = 5) +
-  scale_color_manual(values = szn_pal) +
-  scale_fill_manual(values = szn_pal) +
+  scale_color_manual(values = season_pal) +
+  scale_fill_manual(values = season_pal) +
   ylab("Late-Successional Biocrust Cover (%)") +
   xlab(NULL) +
   theme_light() +
